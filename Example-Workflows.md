@@ -1,5 +1,3 @@
-# Example Workflows
-
 All examples on this page use only the demonstration filenames defined for the EasyHap documentation.
 
 ## Workflow 1: inspect allele tokenization

@@ -1,5 +1,3 @@
-# Trait Association
-
 EasyHap can compare quantitative trait distributions among haplotype or cluster classes.
 
 Required input:

@@ -1,5 +1,3 @@
-# Haplotype Analysis
-
 EasyHap constructs regional haplotypes from the variants retained in each requested interval.
 
 ## Analysis sequence

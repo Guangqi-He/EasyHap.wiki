@@ -1,5 +1,3 @@
-# FAQ and Troubleshooting
-
 ## 1. Does EasyHap require a group file?
 
 No. The minimum full-analysis input is:

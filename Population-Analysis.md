@@ -1,5 +1,3 @@
-# Population Analysis
-
 When group information is available, EasyHap summarizes haplotype composition within each biological group.
 
 Use:

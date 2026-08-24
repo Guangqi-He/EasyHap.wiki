@@ -1,7 +1,4 @@
-# EasyHap documentation
 Current documentation: **EasyHap 1.1.0**
-
-## Documentation index
 
 ### Getting started
 

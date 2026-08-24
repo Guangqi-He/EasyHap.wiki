@@ -1,5 +1,3 @@
-# Quick Start
-
 This page provides a small set of commands that cover the most common EasyHap use cases.
 
 ## 1. Minimal regional analysis

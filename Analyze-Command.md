@@ -1,5 +1,3 @@
-# `easyhap analyze`
-
 `easyhap analyze` runs the complete regional haplotype workflow.
 
 ## Syntax

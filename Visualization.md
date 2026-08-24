@@ -1,5 +1,3 @@
-# Visualization
-
 Add `--plot` to generate standalone publication figures.
 
 ```bash

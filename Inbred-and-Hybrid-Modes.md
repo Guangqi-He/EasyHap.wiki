@@ -1,5 +1,3 @@
-# Inbred and Hybrid Modes
-
 EasyHap separates **ploidy** from **haplotype reconstruction strategy**. Haploid, diploid, and polyploid genotypes can be read in either workflow, but the biological interpretation of `inbred` and `hybrid` differs.
 
 ## `inbred` mode

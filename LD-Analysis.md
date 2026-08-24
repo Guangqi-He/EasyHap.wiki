@@ -1,5 +1,3 @@
-# LD Analysis
-
 EasyHap calculates pairwise linkage disequilibrium as dosage-based $r^2$ for the retained variants in each region.
 
 LD is enabled by default in `easyhap analyze` and can be disabled with:

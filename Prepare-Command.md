@@ -1,5 +1,3 @@
-# `easyhap prepare`
-
 `easyhap prepare` converts VCF alleles and sample genotypes into EasyHap's compact allele-token representation without running haplotype reconstruction, population statistics, trait tests, LD, or plotting.
 
 This command is useful for inspecting how SNPs, indels, multiallelic sites, and symbolic alleles will be represented downstream.

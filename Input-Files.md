@@ -1,5 +1,3 @@
-# Input Files
-
 EasyHap uses tab-delimited auxiliary files and VCF/BCF variant data. Sample names must be consistent among the VCF, group file, and trait table.
 
 ## VCF / VCF.GZ / BCF

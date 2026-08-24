@@ -1,5 +1,3 @@
-# Output Files
-
 Output filenames are prefixed by the analyzed region, for example:
 
 ```text

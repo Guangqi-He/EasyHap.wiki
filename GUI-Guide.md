@@ -1,5 +1,3 @@
-# GUI Guide
-
 EasyHap provides a Tkinter-based graphical interface for users who prefer not to assemble command-line options manually.
 
 Launch it with:

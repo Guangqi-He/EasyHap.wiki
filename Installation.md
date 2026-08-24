@@ -1,5 +1,3 @@
-# Installation
-
 EasyHap 1.1.0 requires **Python 3.9 or later**.
 
 ## Dependencies
