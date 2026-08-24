@@ -12,13 +12,11 @@ or:
 python easyhap_gui.py
 ```
 
-> **Figure placeholder:** Full EasyHap GUI screenshot.
-
 The GUI is organized into three tabs: **Inputs**, **Analysis**, and **Visualization**.
 
 ## Inputs tab
 
-> **Figure placeholder:** Inputs tab screenshot.
+![EasyHap GUI](images/GUI.png)
 
 ### Phased VCF / VCF.GZ / BCF
 
@@ -78,7 +76,7 @@ Choose the folder for EasyHap results.
 
 ## Analysis tab
 
-> **Figure placeholder:** Analysis tab screenshot.
+![EasyHap GUI2](images/Analysis.png)
 
 ### Mode
 
@@ -152,7 +150,7 @@ Disable it if `ProcessedVariants.tsv` and `SampleGenotypeTokens.tsv` are not nee
 
 ## Visualization tab
 
-> **Figure placeholder:** Visualization tab screenshot.
+![EasyHap GUI3](images/vis.png)
 
 ### Generate standalone publication figures
 
