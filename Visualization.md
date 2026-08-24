@@ -32,7 +32,7 @@ Main features:
 - REF/ALT/missing-state encoding
 - haplotype/cluster IDs and counts
 
-> **Figure placeholder:** Standalone haplotype heatmap.
+![Haplotype](images/haplotype_heatmap.png)
 
 ### REF/ALT/missing colors
 
@@ -75,7 +75,7 @@ The plot contains:
 
 When CDS annotations are absent, exon records are used as the coding-block fallback.
 
-> **Figure placeholder:** Gene structure + haplotype heatmap.
+![Gene+Haplotype](images/gene_heatmap.png)
 
 ## Group stacked barplot
 
@@ -87,7 +87,7 @@ Output:
 
 The y-axis represents the proportion of displayed classes within each group. The group label includes the displayed sample count (`n=`).
 
-> **Figure placeholder:** Group stacked barplot.
+![Stacked-bar](images/bar.png)
 
 ## Group pie chart
 
@@ -99,7 +99,7 @@ Output:
 
 Each group has a separate pie chart using the same haplotype colors as the stacked barplot and trait boxplots.
 
-> **Figure placeholder:** Group pie charts.
+![Pie](images/pie.png)
 
 ## Trait boxplots
 
@@ -117,7 +117,7 @@ Features:
 - Kruskal-Wallis p-value
 - significant BH-adjusted pairwise Mann-Whitney U annotations
 
-> **Figure placeholder:** Trait boxplot.
+![Trait boxplot](images/boxplot.png)
 
 ## Shared haplotype palette
 
