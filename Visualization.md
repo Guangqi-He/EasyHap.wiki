@@ -147,7 +147,7 @@ Samples sharing the same latitude/longitude are aggregated into one sampling loc
 Geographic plots support both `--plot-hap-level hap` and `--plot-hap-level cluster` and use the shared palette controlled by `--hap-palette`.
 
 <p align="center">
-  <img src="images/Geographic_hap.png" width="400" alt="EasyHap hap">
+  <img src="images/Geographic_hap.png" width="700" alt="EasyHap hap">
 </p>
 
 ## Haplotype network
