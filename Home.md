@@ -1,4 +1,4 @@
-Current documentation: **EasyHap 1.1.0**
+Current documentation: **EasyHap 1.2.0**
 
 ### Recent additions
 
