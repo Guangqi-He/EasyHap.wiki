@@ -80,34 +80,53 @@ Do not supply spaces instead of TAB characters in `regions.tsv`.
 
 ## Group file: `sample_group.tsv`
 
-The group file is tab-delimited, has **no header**, and contains at least two columns:
+The group file is TAB-delimited. The historical two-column format remains fully supported:
 
 ```text
 sample<TAB>group
 ```
 
-Example structure:
+For geographic haplotype visualization, latitude and longitude can be supplied as columns 3 and 4, with an optional location label in column 5:
 
 ```text
-Sample01	GroupA
-Sample02	GroupA
-Sample03	GroupB
+sample<TAB>group<TAB>latitude<TAB>longitude<TAB>location
+```
+
+The demonstration `sample_group.tsv` uses this extended format, for example:
+
+```text
+#sample	group	latitude	longitude	location
+C001	Cultivar	35.6762	139.6503	Tokyo_Japan
+C011	Cultivar	40.1106	-88.2073	Urbana_USA
+```
+
+Accepted layouts are:
+
+```text
+sample<TAB>group
+sample<TAB>group<TAB>latitude<TAB>longitude
+sample<TAB>group<TAB>latitude<TAB>longitude<TAB>location
 ```
 
 Requirements:
 
 - Sample IDs must match VCF sample names exactly.
 - TAB delimiters are required.
-- Additional columns are ignored by the current reader.
+- The original two-column format remains backward compatible.
+- Latitude and longitude must be supplied together; a three-column file containing latitude without longitude is invalid.
+- Latitude must be between `-90` and `90`, and longitude between `-180` and `180`.
+- The location column is optional and is used as a map label.
+- Lines beginning with `#` are ignored, so a commented column-description line may be included.
+- A conventional header beginning with `sample/group` or `accession/type` is also recognized and skipped.
 - If no group file is provided, VCF samples are assigned to group `All`.
+
+When valid coordinates are present, EasyHap aggregates samples sharing the same latitude/longitude and can draw local haplotype composition as pie charts or stacked bars on a geographic map.
 
 Use:
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --outdir group_results
+easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --plot --map-style both --outdir geographic_results
 ```
-
----
 
 ## Trait table: `traits.tsv`
 
@@ -142,7 +161,7 @@ Or select specific columns with:
 
 ## Gene annotation: `demo.gff3`
 
-EasyHap accepts GFF3/GTF annotations for gene structure visualization.
+EasyHap accepts GFF3/GTF annotations for both gene structure visualization and optional gene-feature-based variant filtering.
 
 Recognized feature types include:
 
@@ -155,17 +174,35 @@ Recognized feature types include:
 - `five_prime_UTR`
 - `three_prime_UTR`
 
-When multiple genes overlap a region, EasyHap selects the gene with the greatest overlap with the analyzed interval for the gene-haplotype plot.
+When multiple genes overlap a region, EasyHap selects the gene/transcript with the greatest overlap as the primary gene. The same primary gene is used for gene structure visualization and `--gene-feature` filtering.
 
-The gene model is displayed in a strand-aware 5′→3′ orientation.
+The gene model is displayed in a strand-aware 5′→3′ orientation. When CDS records are present, CDS blocks are drawn separately from UTR blocks. If CDS records are absent, exon records are used as the coding-block fallback for visualization.
 
-When CDS records are present, CDS blocks are drawn separately from UTR blocks. If CDS records are absent, exon records are used as the coding-block fallback for visualization.
+Use `--gene-feature` to determine which variants enter haplotype reconstruction and all downstream analyses:
 
-Use:
+```text
+all
+exon
+intron
+cds
+utr
+```
+
+For example, analyze exon variants only:
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --gff demo.gff3 --plot --outdir gene_plot_results
+easyhap analyze --vcf demo_diploid_multiallelic.vcf --region ChrDemo:900-2900 --gff demo.gff3 --gene-feature exon --plot --outdir exon_results
 ```
+
+Or analyze intronic variants only:
+
+```bash
+easyhap analyze --vcf demo_diploid_multiallelic.vcf --region ChrDemo:900-2900 --gff demo.gff3 --gene-feature intron --plot --outdir intron_results
+```
+
+Feature filtering occurs **before** haplotype reconstruction, population statistics, trait association, LD analysis, and plotting. `intron` intervals are inferred from the selected gene span after subtracting exon intervals; when exon records are unavailable, CDS and UTR intervals are used as the exon-like fallback.
+
+Any non-`all` value requires `--gff`. If the requested feature does not overlap the region, or fewer than `--min-variants` variants remain, that region is skipped and the reason is recorded in `EasyHap.log`.
 
 > **Figure placeholder:** Example of the expected `demo.gff3` gene structure and its EasyHap rendering.
 
@@ -178,3 +215,5 @@ Before running EasyHap, verify that:
 - `regions.tsv` uses valid chromosome names present in the VCF.
 - `demo.gff3` chromosome names match the VCF/region naming convention.
 - Hybrid/polyploid chromosome-copy analysis uses appropriately phased genotypes.
+- If geographic maps are requested, columns 3 and 4 of `sample_group.tsv` must contain valid numeric latitude and longitude values.
+- `--gene-feature exon|intron|cds|utr` requires a compatible GFF3/GTF file whose chromosome names match the VCF.

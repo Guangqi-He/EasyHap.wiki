@@ -5,15 +5,36 @@ EasyHap constructs regional haplotypes from the variants retained in each reques
 A typical region follows this sequence:
 
 1. Read variants in the requested region.
-2. Optionally apply Fisher-based group filtering.
-3. Convert REF/ALT alleles to compact EasyHap tokens.
-4. Reconstruct sample haplotype sequence(s) according to `--mode`.
-5. Collapse identical sequences into unique haplotype IDs (`Hap001`, `Hap002`, ...).
-6. Cluster similar haplotypes using sequence distance.
-7. Write haplotype tables and sequence exports.
-8. Run population, trait, LD, and visualization modules as applicable.
+2. Optionally restrict variants with `--gene-feature exon|intron|cds|utr` using the primary overlapping gene from the supplied GFF3/GTF.
+3. Optionally apply Fisher-based group filtering.
+4. Convert REF/ALT alleles to compact EasyHap tokens.
+5. Reconstruct sample haplotype sequence(s) according to `--mode`.
+6. Collapse identical sequences into unique haplotype IDs (`Hap001`, `Hap002`, ...).
+7. Cluster similar haplotypes using sequence distance.
+8. Write haplotype tables and sequence exports.
+9. Run population, trait, LD, network, geographic, and visualization modules as applicable.
+
+Because gene-feature and Fisher filters are applied before haplotype reconstruction, either filter can change the resulting haplotype definitions.
 
 > **Figure placeholder:** Haplotype reconstruction workflow from VCF genotypes to `Hap001`, `Hap002`, etc.
+
+## Gene-feature-based variant selection
+
+When a GFF3/GTF annotation is supplied, `--gene-feature` can restrict haplotype reconstruction to variants in a biologically defined part of the primary overlapping gene.
+
+```text
+--gene-feature all
+--gene-feature exon
+--gene-feature intron
+--gene-feature cds
+--gene-feature utr
+```
+
+The primary gene is the overlapping gene/transcript with the greatest overlap with the requested interval.
+
+For `intron`, EasyHap infers intronic segments from the selected gene span after subtracting exon intervals. If exon records are unavailable, CDS and UTR intervals are used as an exon-like fallback.
+
+The filter is positional: only variants whose genomic positions fall inside the retained feature intervals are passed to downstream haplotype reconstruction.
 
 ## Compact allele representation
 
@@ -90,6 +111,29 @@ Two haplotypes are connected when their distance is less than or equal to `--clu
 
 Because clustering uses connected components, membership is transitive: HapA can cluster with HapC through HapB even when HapA and HapC are not directly within the threshold.
 
+## Minimum-spanning haplotype network
+
+When `--plot` is enabled, EasyHap generates a minimum-spanning network of the retained unique haplotypes unless `--no-network` is specified.
+
+For every pair of displayed unique haplotypes, EasyHap counts the number of differing variant states. These distances define a complete weighted graph, which is reduced to a minimum spanning tree.
+
+The network plot shows:
+
+- one node per displayed unique haplotype;
+- node size proportional to haplotype copy count;
+- pie sectors within each node showing biological-group composition;
+- edge labels showing the number of differing variant states;
+- haplotype ID and copy count (`n=`) beside each node.
+
+`--plot-min-count` also controls which low-count haplotypes are omitted from the displayed network.
+
+Outputs:
+
+```text
+*.HaplotypeNetwork.<format>
+*.HaplotypeNetworkEdges.tsv
+```
+
 ## Sequence export
 
 Unique haplotypes are exported to:
@@ -115,7 +159,7 @@ With `--plot`, EasyHap creates a REF/ALT/missing heatmap with:
 
 - square cells
 - black cell borders
-- allele text inside cells
+- dynamically sized allele text inside cells, controlled by `--cell-text auto|always|never`
 - REF/ALT/missing color legend
 - optional gene structure + variant connectors when GFF information is supplied
 

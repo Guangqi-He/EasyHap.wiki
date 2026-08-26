@@ -1,5 +1,12 @@
 Current documentation: **EasyHap 1.1.0**
 
+### Recent additions
+
+- Geographic haplotype maps using optional latitude/longitude columns in `sample_group.tsv`
+- Minimum-spanning haplotype network plots with group-composition nodes and edge-distance tables
+- Gene-feature-based variant selection with `--gene-feature all|exon|intron|cds|utr`
+- Dynamic heatmap cell labels with `--cell-text auto|always|never`
+
 ### Getting started
 
 - [Installation](Installation)

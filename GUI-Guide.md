@@ -48,6 +48,8 @@ Optional:
 sample_group.tsv
 ```
 
+The historical two-column `sample/group` format remains supported. Columns 3 and 4 may optionally contain latitude and longitude, and column 5 may contain a location label. When valid coordinates are present, the Visualization tab can generate geographic haplotype maps.
+
 If omitted, all VCF samples are assigned to `All`.
 
 ### Trait table
@@ -66,7 +68,7 @@ Optional:
 demo.gff3
 ```
 
-Used for gene structure visualization.
+Used for strand-aware gene structure visualization and, when a non-`all` gene feature is selected, for filtering the variants that enter haplotype analysis.
 
 ### Output directory
 
@@ -146,6 +148,22 @@ Enabled by default.
 
 Disable it if `ProcessedVariants.tsv` and `SampleGenotypeTokens.tsv` are not needed.
 
+### Gene feature used for variant analysis
+
+Options:
+
+```text
+all
+exon
+intron
+cds
+utr
+```
+
+Default: `all`.
+
+Selecting `exon`, `intron`, `cds`, or `utr` restricts the variants used for haplotype reconstruction to that feature of the primary overlapping gene. These choices require a GFF3/GTF file. Filtering occurs before haplotype reconstruction, population statistics, trait association, and LD analysis.
+
 ---
 
 ## Visualization tab
@@ -195,6 +213,7 @@ A comma-separated list of colors shared by:
 
 - group pie charts
 - group stacked barplots
+- geographic haplotype pie/bar maps
 - trait boxplots
 
 Example:
@@ -213,6 +232,42 @@ magma
 coolwarm
 RdYlBu_r
 ```
+
+### Allele text in heatmap cells
+
+Options:
+
+```text
+auto
+always
+never
+```
+
+`auto` is recommended and uses dynamically calculated font sizes. Labels are hidden automatically when cells become too small for readable text. `always` forces labels and `never` hides them.
+
+### Geographic haplotype map
+
+Options:
+
+```text
+auto
+pie
+bar
+both
+none
+```
+
+`auto` generates a pie-chart map when the selected sample-group file contains valid latitude and longitude columns.
+
+### Generate minimum-spanning haplotype network
+
+Enabled by default when figures are generated.
+
+The network shows relationships among unique haplotypes, with node size representing haplotype copy count, node sectors representing biological-group composition, and edge labels representing the number of differing variant states.
+
+Disable this option when network output is not required.
+
+---
 
 ## Run and log panel
 

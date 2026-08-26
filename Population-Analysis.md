@@ -79,6 +79,23 @@ The `n=` displayed for each group corresponds to the samples represented by the 
 
 > **Figure placeholder:** Group haplotype pie chart.
 
+## Geographic haplotype distribution
+
+If `sample_group.tsv` contains latitude and longitude in columns 3 and 4, EasyHap can aggregate samples by sampling coordinate and display the local haplotype composition on a map.
+
+```bash
+easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --plot --map-style both --outdir geographic_population_results
+```
+
+Possible outputs are:
+
+```text
+*.HaplotypeMapPie.pdf
+*.HaplotypeMapStackedBar.pdf
+```
+
+`--map-style auto` is the default and creates the pie map when usable coordinates exist. `--map-style pie`, `bar`, `both`, and `none` are also supported. The map follows `--plot-hap-level hap|cluster` and shares the haplotype palette with the other composition plots.
+
 ## Optional variant filtering between two groups
 
 EasyHap can filter variants using a two-sided Fisher exact test before haplotype reconstruction.
