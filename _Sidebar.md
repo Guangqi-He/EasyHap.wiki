@@ -1,4 +1,4 @@
-### EasyHap 1.1.0
+### EasyHap 1.2.0
 
 **Start**
 - [Home](Home)
