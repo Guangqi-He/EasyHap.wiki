@@ -42,7 +42,9 @@ Control the cell labels with:
 
 `auto` is the default. It estimates a readable font size from the rendered cell dimensions and hides labels when the matrix becomes too dense. `always` forces labels, whereas `never` suppresses them.
 
-![Haplotype](images/haplotype_heatmap.png)
+<p align="center">
+  <img src="images/haplotype_heatmap.png" width="300" alt="EasyHap haplotype_heatmap">
+</p>
 
 ### REF/ALT/missing colors
 
