@@ -1,6 +1,8 @@
-EasyHap calculates pairwise linkage disequilibrium as dosage-based $r^2$ for the retained variants in each region.
+# LD Analysis
 
-LD is enabled by default in `easyhap analyze` and can be disabled with:
+EasyHap calculates pairwise linkage disequilibrium as dosage-based $r^2$ for retained variants in each region.
+
+LD is enabled by default and can be disabled with:
 
 ```text
 --no-ld
@@ -9,12 +11,17 @@ LD is enabled by default in `easyhap analyze` and can be disabled with:
 ## Example
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --gff demo.gff3 --plot --outdir ld_results
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --gff demo.gff3 \
+  --plot \
+  --outdir ld_results
 ```
 
 ## ALT dosage
 
-For each variant and sample, EasyHap calculates ALT dosage as the fraction of called chromosome copies carrying a non-reference allele:
+For each variant/sample, EasyHap calculates ALT dosage as the fraction of called chromosome copies carrying any non-reference allele:
 
 $$
 d = \frac{\text{number of called ALT copies}}{\text{number of called copies}}
@@ -28,9 +35,9 @@ Examples:
 - diploid `1/1`: `1`
 - triploid `0/1/1`: `2/3`
 
-At multiallelic sites, all allele indices greater than zero are treated as non-reference for LD dosage.
+At multiallelic sites, allele indices greater than zero are collapsed into the ALT category **for LD dosage only**. Haplotype/genotype reconstruction itself retains allele-specific identity.
 
-## Pairwise r²
+## Pairwise $r^2$
 
 For variants $i$ and $j$:
 
@@ -38,56 +45,46 @@ $$
 r^2 = \mathrm{cor}(d_i,d_j)^2
 $$
 
-The calculation uses samples with finite dosage at both variants.
+A finite pairwise value requires jointly called samples and non-zero dosage variance at both variants. Values are constrained to 0–1.
 
-EasyHap reports a finite pairwise value only when:
+## Structural absence note
 
-- at least three samples are jointly called, and
-- both dosage vectors have non-zero variance.
-
-Values are constrained to the interval 0–1.
+`ABS` is a structural/genomic state used in reconstruction. LD remains an ALT-dosage calculation based on the underlying variant genotypes; downstream deletion masking is not intended to create dozens of independent LD events from one structural deletion.
 
 ## LD matrix output
-
-Output:
 
 ```text
 *.LD_r2_matrix.tsv
 ```
 
-Rows and columns are labeled by `chromosome:position`.
-
-EasyHap 1.1.0 does **not** output a separate `LD_r2_pairs.tsv` file.
+Rows and columns are labeled by chromosome/position. EasyHap does not create a separate `LD_r2_pairs.tsv` output.
 
 ## LD heatmap
 
-With `--plot`, EasyHap produces an inverted-triangle LD heatmap:
+With `--plot`:
 
 ```text
-*.LD_r2_Heatmap.pdf
+*.LD_r2_Heatmap.<format>
 ```
 
-When `demo.gff3` is supplied, the figure contains:
+When GFF3/GTF annotation is supplied, the figure can include:
 
-- a gene structure track above the heatmap
-- variant positions
-- connectors from gene-track variant locations to LD positions
-- an inverted-triangle $r^2$ matrix
-- an $r^2$ colorbar
+- a strand-aware gene structure track;
+- variant positions/connectors;
+- an inverted-triangle $r^2$ matrix;
+- an $r^2$ colorbar.
 
-For negative-strand genes, the gene model and variant order are displayed in strand-aware 5′→3′ orientation.
+Negative-strand gene structures are displayed in strand-aware 5′→3′ orientation.
 
-> **Figure placeholder:** Gene structure + inverted-triangle LD heatmap.
+## LD colormap
 
-## Change the LD color palette
-
-Use a Matplotlib colormap name:
+Use a Matplotlib colormap:
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --gff demo.gff3 --plot --ld-cmap magma --outdir ld_magma_results
+--ld-cmap magma
 ```
 
-Common examples include:
+Common examples:
 
 ```text
 viridis
@@ -98,14 +95,8 @@ coolwarm
 RdYlBu_r
 ```
 
-The default is:
+Default: `viridis`.
 
-```text
-viridis
-```
+## Interpretation
 
-If an unrecognized colormap name reaches the plotting routine, EasyHap falls back to `viridis`.
-
-## Interpretation note
-
-LD reflects statistical association between variant dosages. High $r^2$ does not prove that either variant is causal.
+LD is statistical association between variant dosages. High $r^2$ does not establish that either variant is causal.

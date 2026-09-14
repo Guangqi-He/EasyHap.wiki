@@ -1,47 +1,126 @@
-## 1. Does EasyHap require a group file?
+# FAQ and Troubleshooting
 
-No. The minimum full-analysis input is:
+## 1. What is the minimum input for `easyhap analyze`?
 
-- VCF/VCF.GZ/BCF
-- one region source (`--region` or `--region-file`)
+Exactly one genotype source and one region source:
 
-If `sample_group.tsv` is omitted, all VCF samples are assigned to group `All`.
-
-## 2. Does the VCF need to be phased?
-
-EasyHap is designed for phased haplotype data.
-
-Phasing is especially important in `hybrid` mode because chromosome-copy sequences are reconstructed from genotype allele order across sites.
-
-In `inbred` mode, heterozygous genotypes are converted to one consensus token according to `--hetero-policy`.
-
-## 3. Can I analyze haploid or polyploid samples?
-
-Yes. Ploidy is inferred from genotype fields.
-
-Examples:
-
-```bash
-easyhap analyze --vcf demo_haploid_multiallelic.vcf --region-file regions.tsv --mode inbred --outdir haploid_results
+```text
+--vcf file.vcf.gz   OR   --bfile cohort
+--region Chr1:1-10000   OR   --region-file regions.tsv
 ```
 
-```bash
-easyhap analyze --vcf demo_triploid_multiallelic.vcf --region-file regions.tsv --mode hybrid --outdir triploid_results
+A group file is optional; without it, all samples are assigned to `All`.
+
+## 2. Does EasyHap 1.3 require a phased VCF?
+
+No. The default `--mode genotype` accepts phased or unphased VCF/BCF and is phase-independent. `0/1` and `1/0` are the same state.
+
+Phasing is required when you explicitly use `--mode copy` and heterozygous genotypes are present.
+
+## 3. Why does copy mode reject my VCF?
+
+Copy mode reconstructs chromosome-copy haplotypes. An unphased heterozygous genotype such as `0/1`, `1/2`, or `0/1/1/2` does not identify which allele belongs to which copy across sites, so EasyHap stops instead of guessing.
+
+Use:
+
+```text
+--mode genotype
 ```
 
-## 4. My VCF has no `.tbi` or `.csi` index. Can it still run?
+or phase the VCF externally before using copy mode.
 
-For text VCF/VCF.GZ inputs, `--vcf-backend auto` can use the sequential plain-text reader when no region index is available.
+## 4. What happened to `inbred` and `hybrid` modes?
 
-This is convenient for small examples but slower for large datasets.
+They remain accepted as compatibility aliases:
 
-For large VCF/BCF datasets, indexed access through `cyvcf2` or `pysam` is recommended.
+```text
+inbred = genotype
+hybrid = copy
+```
 
-## 5. Why does BCF fail when the plain backend works for VCF?
+For new analyses and documentation, use `genotype` and `copy` because these names describe the computational semantics more precisely.
 
-BCF is binary and cannot be parsed by the plain-text reader. Install/repair `cyvcf2` or `pysam` and use an appropriate BCF index for efficient regional access.
+## 5. Can I analyze haploid or polyploid samples?
 
-## 6. Why is a region missing from the batch result?
+Yes. Ploidy is inferred from GT allele count.
+
+Phase-independent example:
+
+```bash
+easyhap analyze --vcf demo_haploid_multiallelic.vcf --region-file regions.tsv --mode genotype
+```
+
+Copy-resolved polyploid example:
+
+```bash
+easyhap analyze --vcf demo_triploid_multiallelic.vcf --region-file regions.tsv --mode copy
+```
+
+The latter requires phased heterozygous genotypes.
+
+## 6. Can I use PLINK BED/BIM/FAM directly?
+
+Yes, in v1.3:
+
+```bash
+easyhap analyze --bfile cohort --region 1:100000-200000 --mode genotype
+```
+
+All three files (`cohort.bed`, `.bim`, `.fam`) must exist. You may also provide `cohort.bed`, `cohort.bim`, or `cohort.fam` to `--bfile`; EasyHap derives the common prefix.
+
+PLINK input cannot be used with copy mode because BED does not encode haplotype phase.
+
+## 7. Why does PLINK BED fail immediately?
+
+Check that:
+
+- `.bed`, `.bim`, and `.fam` all exist;
+- they share the same prefix;
+- BED uses SNP-major binary format;
+- chromosome labels in BIM match the requested region;
+- `--mode genotype` is used.
+
+## 8. What is the difference between `N` and `ABS`?
+
+```text
+N    ordinary missing/no-call GT
+ABS  structural/genomic absence
+```
+
+A spanning-deletion `*` is represented as `ABS`. EasyHap can also mask downstream markers inside a supported deletion interval as `ABS` when genotype evidence supports the deletion.
+
+## 9. Why isn't an unphased heterozygous deletion assigned to one chromosome copy?
+
+Because that would invent phase. EasyHap only assigns a heterozygous deletion to a specific copy when phase is actually known. In genotype mode, downstream structural masking is deliberately conservative.
+
+## 10. Why is `VariantOverlap.tsv` present?
+
+v1.3 explicitly reports same-start, nested/overlapping, and deletion-contained variant relationships instead of silently collapsing them. This is especially useful for mixed SNP/indel/SV/PAV regions.
+
+## 11. My VCF has no `.tbi`/`.csi`. Can it run?
+
+For text VCF/VCF.GZ, `--vcf-backend auto` can use the sequential `plain` reader. This is useful for small examples but slower for large files.
+
+For large data, use indexed access with `cyvcf2` or `pysam`.
+
+## 12. Why does BCF fail with `plain`?
+
+BCF is binary and cannot be parsed by the plain-text backend. Use `auto`, `cyvcf2`, or `pysam` with an appropriate BCF index.
+
+## 13. Is `bcftools` a selectable `--vcf-backend` in the public v1.3 CLI?
+
+No. The public v1.3 command-line choices are:
+
+```text
+auto
+cyvcf2
+pysam
+plain
+```
+
+Use `easyhap analyze --help` from the exact build you are running as the authoritative list if you are testing a later development build.
+
+## 14. Why is a region missing from batch results?
 
 Check:
 
@@ -49,111 +128,76 @@ Check:
 EasyHap.log
 ```
 
-A region is skipped when it contains fewer retained variants than `--min-variants`, including after optional Fisher filtering.
+A region can be skipped when fewer than `--min-variants` variants remain, including after gene-feature or Fisher filtering.
 
-## 7. Why does my group or region file fail to parse?
+## 15. Why does my group/region file fail to parse?
 
-`sample_group.tsv` and `regions.tsv` must use literal TAB characters.
+Use literal TAB delimiters. Also confirm that chromosome labels and sample IDs exactly match the genotype input.
 
-Spaces are not accepted as field delimiters.
+## 16. Why are samples missing from group analysis?
 
-## 8. Why are some samples missing from group analysis?
+Group-file sample IDs must match VCF sample IDs or PLINK-derived sample IDs. Check case, whitespace, prefixes, and duplicate IID handling.
 
-Group-file sample IDs must exactly match VCF sample IDs. Check capitalization, whitespace, prefixes, and suffixes.
+## 17. Why are trait values ignored?
 
-## 9. Why are trait values ignored?
+Trait values are converted to numeric values. Non-numeric entries become missing for that trait. Also verify that accession IDs match the analyzed samples.
 
-Trait values are converted to numeric values. Non-numeric entries become missing for that trait.
+## 18. Why is there no trait boxplot?
 
-Also check that accession IDs in `traits.tsv` match the samples in the analysis.
+Possible reasons:
 
-## 10. Why is there no trait boxplot?
+- no trait table was supplied;
+- the selected trait column does not exist;
+- all values are missing/non-numeric;
+- no displayed class remains after `--plot-min-count`.
 
-Possible reasons include:
-
-- no `traits.tsv` was supplied
-- the selected trait column is absent
-- all values are missing/non-numeric
-- no class remains after `--plot-min-count`
-
-## 11. Why is there no gene + haplotype figure?
-
-`GeneHaplotype` requires an overlapping gene/transcript model from the supplied GFF3/GTF.
+## 19. Why is there no gene + haplotype figure?
 
 Check that:
 
-- `demo.gff3` is supplied with `--gff`
-- chromosome names match between VCF, region, and GFF
-- the analyzed region overlaps a recognized gene or transcript feature
+- `--gff` was supplied;
+- chromosome names match among genotype input, regions, and annotation;
+- the region overlaps a recognized gene/transcript model.
 
-## 12. Why does the UTR/CDS structure look incomplete?
+## 20. Why does UTR/CDS structure look incomplete?
 
-EasyHap recognizes gene, transcript, exon, CDS, and UTR features. When explicit UTR records are absent but exon and CDS records are present, UTR intervals can be inferred as exon sequence outside CDS.
+EasyHap uses gene/transcript/exon/CDS/UTR records. When explicit UTR features are absent but exon/CDS records exist, UTR-like intervals may be inferred from exon sequence outside CDS. If CDS is absent, exon structure can be used as a coding-block fallback for display.
 
-When CDS records are absent, exon records are used as the coding-block fallback for the gene display.
+## 21. Why is an LD value `NA`/missing?
 
-## 13. Why is the LD value `NA`/missing for a variant pair?
+A finite dosage correlation requires enough jointly called samples and non-zero dosage variance at both variants. Monomorphic dosage vectors cannot produce meaningful Pearson correlation.
 
-A finite LD value requires:
+## 22. How are multiallelic sites handled in LD?
 
-- at least three samples called at both variants
-- non-zero ALT-dosage variance at both variants
+All non-reference allele indices are collapsed into ALT for LD dosage. This simplification applies to LD (and Fisher ALT-presence filtering) only; reconstruction retains allele-specific states.
 
-Monomorphic dosage vectors cannot produce a meaningful Pearson correlation.
-
-## 14. How are multiallelic sites handled in LD?
-
-For LD dosage, all non-reference allele indices are collapsed into ALT. The dosage is the fraction of called chromosome copies carrying any ALT allele.
-
-The haplotype reconstruction itself retains allele-specific tokens, so this ALT collapsing is specific to the LD calculation and Fisher ALT-presence filter.
-
-## 15. Why do the `n=` values in group plots differ from the original group size?
-
-The displayed `n=` is based on classes retained by `--plot-min-count`. This keeps the sample count consistent with what is actually shown in the pie/stacked barplot.
-
-## 16. How do I change haplotype colors?
+## 23. How do I change `ABS` color in the heatmap?
 
 Use:
 
 ```bash
---hap-palette "#4E79A7,#F28E2B,#E15759,#76B7B2,#59A14F"
+--absence-color "#FFFFFF"
 ```
 
-This affects pie charts, stacked barplots, and trait boxplots.
+REF/ALT/missing colors are controlled independently with `--ref-color`, `--alt-color`, and `--missing-color`.
 
-## 17. How do I change LD colors?
+## 24. Why do displayed `n=` values differ from the original group size?
 
-Use a Matplotlib colormap:
+`--plot-min-count` can hide low-count classes. Figure `n=` values correspond to classes actually retained for display.
 
-```bash
---ld-cmap magma
-```
+## 25. Why is `LD_r2_pairs.tsv` absent?
 
-## 18. How do I change REF/ALT heatmap colors?
-
-Use:
-
-```bash
---ref-color "#70AD47" --alt-color "#4472C4" --missing-color "#D9D9D9"
-```
-
-or:
-
-```bash
---palette "#70AD47,#4472C4,#D9D9D9"
-```
-
-## 19. Why is `LD_r2_pairs.tsv` absent?
-
-It was intentionally removed from the current 1.1.0 output set. EasyHap retains the square matrix:
+EasyHap writes the square matrix:
 
 ```text
 *.LD_r2_matrix.tsv
 ```
 
-## 20. Why is `Haplotype_sample.fa` absent?
+A separate pairwise long-format file is not part of the v1.3 output set.
 
-It was intentionally removed. Representative unique haplotypes are exported as:
+## 26. Why is `Haplotype_sample.fa` absent?
+
+Unique sequences are exported as:
 
 ```text
 *.Haplotype.fa
@@ -161,24 +205,37 @@ It was intentionally removed. Representative unique haplotypes are exported as:
 *.Haplotype.nex
 ```
 
-## 21. Does EasyHap still generate an integrated report figure?
+Sample assignments are available in `HapGroup.tsv`/`HapSummary.tsv`.
 
-No. Integrated plot/report output was removed. Figures are generated as standalone files so they can be selected and edited independently.
+## 27. Where are runtime and peak-memory results?
 
-## 22. I see a Matplotlib boxplot argument error.
+Every `analyze` run writes/appends:
 
-The current code includes Matplotlib-version-aware handling for the boxplot label argument. Make sure you are running the current EasyHap 1.1.0 code rather than an earlier development copy.
+```text
+EasyHap.performance.tsv
+```
 
-## 23. The GUI will not start on Linux.
+and prints `Runtime_s` and `Peak_RAM_GB` at the end of the run. The same performance information is also logged in `EasyHap.log`.
 
-The command-line interface may still work. The GUI requires Tkinter; install the Tk package for your Python/operating-system environment.
+## 28. What does `Peak_RAM_GB` measure?
 
-## 24. Where should I report a bug?
+It is the maximum resident memory/working-set observed for the EasyHap process tree during the measured analysis window. `Runtime_s` is wall-clock time inside the analysis call, excluding time spent filling in GUI parameters before the run starts.
+
+## 29. The GUI will not start on Linux.
+
+The CLI can still work. The Python GUI requires Tkinter; install the appropriate Tk package for your Python/operating-system environment.
+
+## 30. I see a Matplotlib boxplot compatibility error.
+
+Confirm that you are running EasyHap 1.3.0 rather than an older development copy and that the installed Matplotlib version satisfies the package requirements.
+
+## 31. Where should I report a bug?
 
 Open an issue in the EasyHap GitHub repository and include:
 
-- EasyHap version
-- command used
-- operating system
-- relevant error message from the terminal or `EasyHap.log`
-- a minimal reproducible input when possible
+- EasyHap version;
+- exact command or GUI settings;
+- operating system;
+- `EasyHap.log` and relevant terminal error;
+- the relevant row from `EasyHap.performance.tsv` when performance is involved;
+- a minimal reproducible input when possible.

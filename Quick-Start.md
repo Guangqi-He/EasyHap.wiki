@@ -1,105 +1,166 @@
-This page provides a small set of commands that cover the most common EasyHap use cases.
+# Quick Start
 
-## 1. Minimal regional analysis
+These examples cover the most common EasyHap 1.3 workflows.
 
-Only a VCF/BCF file and a region source are required.
+## 1. Minimal VCF analysis — phasing not required
 
-```bash
-easyhap analyze --vcf test.vcf --region-file regions.tsv --outdir minimal_results
-```
-
-If no group file is supplied, all samples are assigned to a single group named `All`.
-
-## 2. Diploid inbred/selfing analysis
+Only a genotype source and region source are required. `genotype` is the default mode.
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --mode inbred --plot --plot-format pdf --outdir diploid_inbred_results
+easyhap analyze \
+  --vcf test.vcf \
+  --region-file regions.tsv \
+  --outdir minimal_results
 ```
 
-In `inbred` mode, EasyHap creates one consensus haplotype sequence per sample. Heterozygous sites are represented according to `--hetero-policy`.
+If no group file is supplied, all samples are assigned to `All`.
+
+## 2. Unphased diploid / inbred / selfing population
+
+```bash
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --mode genotype \
+  --hetero-policy slash \
+  --plot \
+  --plot-format pdf,png \
+  --outdir diploid_genotype_results
+```
+
+`0/1` and `1/0` are treated as the same phase-independent state.
 
 ## 3. Haploid analysis
 
 ```bash
-easyhap analyze --vcf demo_haploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --mode inbred --plot --outdir haploid_results
+easyhap analyze \
+  --vcf demo_haploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --mode genotype \
+  --plot \
+  --outdir haploid_results
 ```
 
-For haploid genotypes, `inbred` mode naturally produces one haplotype sequence per sample.
+## 4. Phased chromosome-copy analysis
 
-## 4. Polyploid chromosome-copy analysis
-
-For phased polyploid data, use `hybrid` mode to retain chromosome-copy haplotypes:
+Use `copy` only when heterozygous genotypes are phased:
 
 ```bash
-easyhap analyze --vcf demo_triploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --mode hybrid --plot --outdir triploid_results
+easyhap analyze \
+  --vcf demo_triploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --mode copy \
+  --plot \
+  --outdir triploid_copy_results
 ```
 
-The genotype allele order must be meaningful across sites when chromosome-copy haplotypes are reconstructed.
+Unphased heterozygous GTs cause copy mode to stop with an explanatory error.
 
-## 5. Trait association and gene structure visualization
+## 5. PLINK BED/BIM/FAM
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --traits traits.tsv --gff demo.gff3 --plot --plot-format pdf,svg --outdir trait_results
+easyhap analyze \
+  --bfile plink_toy \
+  --region Chr1:1-5000 \
+  --mode genotype \
+  --plot \
+  --outdir plink_results
 ```
 
-This workflow can produce trait summaries, association tests, trait boxplots, gene-haplotype plots, LD results, group composition plots, and sequence exports.
+PLINK input is unphased and therefore cannot be used with `--mode copy`.
 
-## 6. Restrict analysis to a gene feature
-
-Use a GFF3/GTF file together with `--gene-feature` to analyze only variants from a selected gene component:
+## 6. Trait association + gene structure + LD
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region ChrDemo:900-2900 --group sample_group.tsv --gff demo.gff3 --gene-feature exon --plot --outdir exon_results
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --traits traits.tsv \
+  --gff demo.gff3 \
+  --mode genotype \
+  --plot \
+  --plot-format pdf,svg,png \
+  --outdir complete_results
 ```
 
-Supported values are `all`, `exon`, `intron`, `cds`, and `utr`. Non-`all` values require `--gff`. The filter occurs before haplotype reconstruction and therefore affects downstream population, trait, and LD analyses.
-
-## 7. Geographic haplotypes and haplotype network
-
-The demonstration `sample_group.tsv` contains latitude and longitude, so geographic haplotype composition can be plotted directly:
+## 7. Restrict analysis to a gene feature
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --plot --map-style both --outdir geographic_results
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region ChrDemo:900-2900 \
+  --group sample_group.tsv \
+  --gff demo.gff3 \
+  --gene-feature exon \
+  --plot \
+  --outdir exon_results
 ```
 
-`--map-style` accepts `auto`, `pie`, `bar`, `both`, and `none`. The default `auto` generates a pie map when coordinates are available.
+Supported values are `all`, `exon`, `intron`, `cds`, and `utr`.
 
-A minimum-spanning network of unique haplotypes is also generated by default with `--plot`. Disable it with:
+## 8. Geographic haplotypes and network
+
+If the group table contains coordinates:
+
+```bash
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --plot \
+  --map-style both \
+  --outdir geographic_results
+```
+
+A minimum-spanning haplotype network is also generated with `--plot` unless `--no-network` is supplied.
+
+## 9. Structural absence colors
+
+By default, heatmap states use:
 
 ```text
---no-network
+REF       #70AD47
+ALT       #4472C4
+Missing   #D9D9D9
+ABS       #FFFFFF
 ```
 
-For dense haplotype heatmaps, allele/base labels can be controlled with:
+Customize them with:
+
+```bash
+--ref-color "#70AD47" \
+--alt-color "#4472C4" \
+--missing-color "#D9D9D9" \
+--absence-color "#FFFFFF"
+```
+
+## 10. Inspect VCF tokenization
+
+```bash
+easyhap prepare \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --outdir prepared_tables
+```
+
+## 11. Check performance after a run
+
+Every `easyhap analyze` run writes:
 
 ```text
---cell-text auto
---cell-text always
---cell-text never
+EasyHap.log
+EasyHap.performance.tsv
 ```
 
-## 8. Custom haplotype and LD colors
-
-```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --traits traits.tsv --gff demo.gff3 --plot --hap-palette "#4E79A7,#F28E2B,#E15759,#76B7B2,#59A14F" --ld-cmap magma --outdir custom_color_results
-```
-
-- `--hap-palette` controls haplotype colors in pie charts, stacked barplots, geographic maps, and trait boxplots.
-- `--ld-cmap` controls the LD heatmap colormap.
-- REF/ALT/missing colors in the allele heatmap are controlled separately.
-
-## 9. Preprocess allele tokens only
-
-```bash
-easyhap prepare --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --outdir prepared_tables
-```
-
-This writes compact allele-token and sample-genotype tables without running the full haplotype workflow.
+The performance table includes `Runtime_s` and `Peak_RAM_GB` together with OS/backend/run-status metadata.
 
 ## What to read next
 
 - [Input Files](Input-Files)
-- [Inbred and Hybrid Modes](Inbred-and-Hybrid-Modes)
-- [Output Files](Output-Files)
+- [Genotype and Copy Modes](Inbred-and-Hybrid-Modes)
+- [Analyze Command](Analyze-Command)
 - [Example Workflows](Example-Workflows)
-

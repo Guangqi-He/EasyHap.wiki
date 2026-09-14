@@ -1,6 +1,8 @@
-EasyHap provides a Tkinter-based graphical interface for users who prefer not to assemble command-line options manually.
+# GUI Guide
 
-Launch it with:
+EasyHap provides a Tkinter graphical interface for users who prefer not to assemble command-line options manually. EasyHap 1.3 adds **VCF/BCF versus PLINK input selection**, explicit `genotype`/`copy` mode semantics, structural-absence color control, and run-level performance reporting.
+
+Launch from an installed Python package:
 
 ```bash
 easyhap-gui
@@ -12,88 +14,110 @@ or:
 python easyhap_gui.py
 ```
 
-The GUI is organized into three tabs: **Inputs**, **Analysis**, and **Visualization**.
+On Windows, the standalone v1.3 release can be started directly with `EasyHap.exe` without a separate Python installation.
+
+The GUI is organized into **Inputs**, **Analysis**, and **Visualization** tabs.
 
 ## Inputs tab
 
-![EasyHap GUI](images/GUI.png)
+<p align="center">
+  <img src="images/GUI.png" width="700" alt="EasyHap GUI Inputs tab">
+</p>
 
-### Phased VCF / VCF.GZ / BCF
+### Genotype source
 
-Select the main variant file, for example:
+EasyHap 1.3 provides a selector for:
 
 ```text
-demo_diploid_multiallelic.vcf
+VCF / VCF.GZ / BCF
+PLINK 1 BED / BIM / FAM
 ```
+
+#### VCF/BCF
+
+Select the variant file. Phasing is required only if you later choose `copy` mode and heterozygous genotypes are present.
+
+#### PLINK
+
+Browse any one of:
+
+```text
+cohort.bed
+cohort.bim
+cohort.fam
+```
+
+The GUI derives the shared prefix automatically. All three files must exist. Because PLINK BED is unphased, the GUI restricts PLINK analysis to genotype/inbred mode.
 
 ### Region
 
-Enter one interval in `chrom:start-end` format.
+Enter one interval in:
+
+```text
+chrom:start-end
+```
 
 ### Region file
 
-Alternatively select:
-
-```text
-regions.tsv
-```
-
-Provide exactly one of **Region** or **Region file** in the GUI.
+Alternatively select a TAB-delimited `regions.tsv`. Use either a single Region or a Region file.
 
 ### Sample group
 
-Optional:
+Optional two-column format:
 
 ```text
-sample_group.tsv
+sample<TAB>group
 ```
 
-The historical two-column `sample/group` format remains supported. Columns 3 and 4 may optionally contain latitude and longitude, and column 5 may contain a location label. When valid coordinates are present, the Visualization tab can generate geographic haplotype maps.
+Columns 3–5 can optionally store latitude, longitude, and a location label for geographic visualization.
 
-If omitted, all VCF samples are assigned to `All`.
+If omitted, all samples are assigned to `All`.
 
 ### Trait table
 
-Optional:
-
-```text
-traits.tsv
-```
+Optional `traits.tsv` with a header. The first column identifies accessions.
 
 ### GFF/GTF annotation
 
-Optional:
-
-```text
-demo.gff3
-```
-
-Used for strand-aware gene structure visualization and, when a non-`all` gene feature is selected, for filtering the variants that enter haplotype analysis.
+Optional annotation used for gene-structure visualization and gene-feature filtering.
 
 ### Output directory
 
-Choose the folder for EasyHap results.
+Choose the destination for regional outputs plus:
+
+```text
+EasyHap.log
+EasyHap.performance.tsv
+```
 
 ---
 
 ## Analysis tab
 
-![EasyHap GUI2](images/Analysis.png)
+<p align="center">
+  <img src="images/Analysis.png" width="700" alt="EasyHap GUI Analysis tab">
+</p>
 
 ### Mode
 
-Options:
+For VCF/BCF input, v1.3 supports:
 
 ```text
-inbred
-hybrid
+genotype
+copy
+inbred   # legacy alias of genotype
+hybrid   # legacy alias of copy
 ```
 
-See [Inbred and Hybrid Modes](Inbred-and-Hybrid-Modes).
+`genotype` is the default. It accepts phased or unphased input and canonicalizes allele order.
+
+`copy` reconstructs one haplotype per chromosome copy and rejects unphased heterozygous GTs.
+
+For PLINK input, only genotype/inbred is available.
 
 ### Heterozygous-site encoding
 
-Used in `inbred` mode:
+Used by genotype/inbred mode:
 
 ```text
 slash
@@ -103,33 +127,15 @@ missing
 
 ### Minimum variants per region
 
-Default: `2`.
-
-Regions below this threshold are skipped.
+Default: `2`. Regions below this threshold after filtering are skipped.
 
 ### Cluster distance threshold
 
 Default: `0.15`.
 
-Controls haplotype sequence clustering.
+### Fisher groups / alpha / adjustment
 
-### Fisher groups
-
-Optional comma-separated pair of group labels, for example conceptually:
-
-```text
-<GroupA>,<GroupB>
-```
-
-The labels must exist in `sample_group.tsv`.
-
-### Fisher alpha
-
-Required when Fisher filtering is intended.
-
-### Adjustment
-
-Options:
+Optional two-group pre-reconstruction filtering. Adjustment choices:
 
 ```text
 none
@@ -138,19 +144,13 @@ bh
 
 ### Calculate LD r²
 
-Enabled by default.
-
-Disable it to skip both the LD matrix and LD heatmap.
+Enabled by default. Disable to skip the LD matrix and LD figure.
 
 ### Write processed allele/genotype tables
 
-Enabled by default.
+Enabled by default. Disable when `ProcessedVariants.tsv` and `SampleGenotypeTokens.tsv` are not needed.
 
-Disable it if `ProcessedVariants.tsv` and `SampleGenotypeTokens.tsv` are not needed.
-
-### Gene feature used for variant analysis
-
-Options:
+### Gene feature used for analysis
 
 ```text
 all
@@ -160,19 +160,19 @@ cds
 utr
 ```
 
-Default: `all`.
-
-Selecting `exon`, `intron`, `cds`, or `utr` restricts the variants used for haplotype reconstruction to that feature of the primary overlapping gene. These choices require a GFF3/GTF file. Filtering occurs before haplotype reconstruction, population statistics, trait association, and LD analysis.
+Non-`all` values require GFF3/GTF and filter variants before reconstruction.
 
 ---
 
 ## Visualization tab
 
-![EasyHap GUI3](images/vis.png)
+<p align="center">
+  <img src="images/vis.png" width="700" alt="EasyHap GUI Visualization tab">
+</p>
 
-### Generate standalone publication figures
+### Generate standalone figures
 
-Controls whether plots are produced.
+Equivalent to `--plot`.
 
 ### Figure formats
 
@@ -186,8 +186,6 @@ pdf,svg,png
 
 ### Plot level
 
-Options:
-
 ```text
 hap
 cluster
@@ -195,47 +193,41 @@ cluster
 
 ### Minimum displayed class count
 
-Equivalent to `--plot-min-count`.
-
-This controls displayed classes rather than the core haplotype reconstruction.
+Equivalent to `--plot-min-count`. This changes display only, not core reconstruction.
 
 ### Trait columns
 
-Comma-separated trait columns. Leave blank to use all available trait columns.
+Comma-separated trait columns; blank uses all usable trait columns.
 
-### Haplotype heatmap REF / ALT / Missing colors
+### Heatmap colors
 
-These three color settings affect allele-state heatmaps only.
-
-### Haplotype color palette
-
-A comma-separated list of colors shared by:
-
-- group pie charts
-- group stacked barplots
-- geographic haplotype pie/bar maps
-- trait boxplots
-
-Example:
+v1.3 exposes separate controls for:
 
 ```text
-#4E79A7,#F28E2B,#E15759,#76B7B2,#59A14F
+REF
+ALT
+missing GT (N)
+genomic absence (ABS)
 ```
 
-### LD heatmap palette
-
-Enter a Matplotlib colormap name, for example:
+Default colors correspond to the CLI defaults:
 
 ```text
-viridis
-magma
-coolwarm
-RdYlBu_r
+REF       #70AD47
+ALT       #4472C4
+Missing   #D9D9D9
+ABS       #FFFFFF
 ```
 
-### Allele text in heatmap cells
+### Haplotype/class palette
 
-Options:
+A shared palette is used by group composition plots, geographic maps, trait boxplots, and applicable network sectors.
+
+### LD colormap
+
+Choose a Matplotlib colormap such as `viridis`, `magma`, or `coolwarm`.
+
+### Cell text
 
 ```text
 auto
@@ -243,11 +235,7 @@ always
 never
 ```
 
-`auto` is recommended and uses dynamically calculated font sizes. Labels are hidden automatically when cells become too small for readable text. `always` forces labels and `never` hides them.
-
-### Geographic haplotype map
-
-Options:
+### Geographic map style
 
 ```text
 auto
@@ -257,24 +245,43 @@ both
 none
 ```
 
-`auto` generates a pie-chart map when the selected sample-group file contains valid latitude and longitude columns.
+### Haplotype network
 
-### Generate minimum-spanning haplotype network
-
-Enabled by default when figures are generated.
-
-The network shows relationships among unique haplotypes, with node size representing haplotype copy count, node sectors representing biological-group composition, and edge labels representing the number of differing variant states.
-
-Disable this option when network output is not required.
+Network generation is enabled with plotting unless explicitly disabled.
 
 ---
 
-## Run and log panel
+## Run status and performance
 
-Click **Run EasyHap** to start the workflow.
+After an analysis, the GUI reports performance values including:
 
-The text panel reports runtime messages. The full batch record is also written to `EasyHap.log` in the selected output directory.
+```text
+Runtime_s
+Peak_RAM_GB
+```
 
-## GUI versus CLI
+and points to:
 
-The GUI calls the same EasyHap analysis functions as the command-line interface. The CLI is preferable for scripted or large batch workflows, while the GUI is convenient for interactive use and Windows desktop workflows.
+```text
+EasyHap.performance.tsv
+```
+
+The measured runtime covers the analysis execution window, not time spent entering parameters in the GUI.
+
+## Common GUI errors
+
+### PLINK + copy mode
+
+Not supported because BED does not encode phase. Switch to genotype mode or use a phased VCF/BCF.
+
+### Copy mode + unphased heterozygous VCF
+
+Phase the VCF externally or use genotype mode.
+
+### No gene plot
+
+Check GFF/GTF chromosome names and overlap with the requested interval.
+
+### No map
+
+Check that latitude and longitude are present and valid in the group file.

@@ -1,12 +1,21 @@
-Add `--plot` to generate standalone publication figures.
+# Visualization
+
+Add `--plot` to generate standalone publication-oriented figures.
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --traits traits.tsv --gff demo.gff3 --plot --plot-format pdf,svg,png --outdir figure_results
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --traits traits.tsv \
+  --gff demo.gff3 \
+  --mode genotype \
+  --plot \
+  --plot-format pdf,svg,png \
+  --outdir figure_results
 ```
 
 ## Figure formats
-
-Use:
 
 ```text
 --plot-format pdf
@@ -14,9 +23,9 @@ Use:
 --plot-format pdf,svg,png
 ```
 
-PNG output is written at high resolution (600 dpi). PDF/SVG are preferable when editable/vector figures are needed.
+PNG is written at high resolution; PDF/SVG are preferable for vector editing.
 
-## Haplotype heatmap
+## Haplotype/state heatmap
 
 Output:
 
@@ -24,15 +33,9 @@ Output:
 *.HaplotypeHeatmap.<format>
 ```
 
-Main features:
+Main features include square cells, thin black cell borders, allele-state encoding, dynamically scaled text, and class/count labels.
 
-- square cells
-- black cell borders
-- REF/ALT/missing-state encoding
-- dynamically scaled allele/base labels inside cells
-- haplotype/cluster IDs and counts
-
-Control the cell labels with:
+Control cell text with:
 
 ```text
 --cell-text auto
@@ -40,90 +43,75 @@ Control the cell labels with:
 --cell-text never
 ```
 
-`auto` is the default. It estimates a readable font size from the rendered cell dimensions and hides labels when the matrix becomes too dense. `always` forces labels, whereas `never` suppresses them.
+`auto` estimates whether labels remain readable and suppresses them in dense matrices.
 
 <p align="center">
-  <img src="images/haplotype_heatmap.png" width="400" alt="EasyHap haplotype_heatmap">
+  <img src="images/haplotype_heatmap.png" width="400" alt="EasyHap haplotype heatmap">
 </p>
 
-### REF/ALT/missing colors
+## REF, ALT, missing, and structural-absence colors
 
-Defaults:
+v1.3 distinguishes ordinary missing GT (`N`) from genomic absence (`ABS`). Default heatmap colors are:
 
 ```text
-REF     #70AD47
-ALT     #4472C4
-Missing #D9D9D9
+REF       #70AD47
+ALT       #4472C4
+Missing   #D9D9D9
+ABS       #FFFFFF
 ```
 
 Set them separately:
 
 ```bash
---ref-color "#70AD47" --alt-color "#4472C4" --missing-color "#D9D9D9"
+--ref-color "#70AD47" \
+--alt-color "#4472C4" \
+--missing-color "#D9D9D9" \
+--absence-color "#FFFFFF"
 ```
 
-Or use the compact form:
+`--palette "REF,ALT[,MISSING]"` remains available as the compact legacy-style control for REF/ALT/missing colors; `ABS` has its own `--absence-color` option.
 
-```bash
---palette "#70AD47,#4472C4,#D9D9D9"
-```
+## Gene structure + heatmap
 
-## Gene structure + haplotype heatmap
-
-When a compatible GFF3/GTF is supplied:
+With compatible GFF3/GTF annotation:
 
 ```text
 *.GeneHaplotype.<format>
 ```
 
-The plot contains:
-
-- a strand-aware gene structure
-- UTR blocks in gray by default
-- CDS/coding blocks in light blue by default
-- black intron backbone
-- variant connectors between the gene model and haplotype cells
-- gene and heatmap panels aligned to the same plotting width
-
-When CDS annotations are absent, exon records are used as the coding-block fallback.
+The figure contains a strand-aware gene structure, UTR/CDS/exon representation, intron backbone, variant connectors, and a heatmap aligned to the gene panel.
 
 <p align="center">
-  <img src="images/gene_heatmap.png" width="400" alt="EasyHap gene_haplotype_heatmap">
+  <img src="images/gene_heatmap.png" width="400" alt="EasyHap gene haplotype heatmap">
 </p>
 
 ## Group stacked barplot
-
-Output:
 
 ```text
 *.GroupStackedBar.<format>
 ```
 
-The y-axis represents the proportion of displayed classes within each group. The group label includes the displayed sample count (`n=`).
+The y-axis is the proportion of displayed classes within each group; labels include displayed sample counts.
 
 <p align="center">
-  <img src="images/bar.png" width="400" alt="EasyHap bar">
+  <img src="images/bar.png" width="400" alt="EasyHap group stacked barplot">
 </p>
 
 ## Group pie chart
-
-Output:
 
 ```text
 *.GroupPieChart.<format>
 ```
 
-Each group has a separate pie chart using the same haplotype colors as the stacked barplot and trait boxplots.
+The pie and stacked-bar figures use the same haplotype/class colors.
 
 <p align="center">
-  <img src="images/pie.png" width="400" alt="EasyHap pie">
+  <img src="images/pie.png" width="400" alt="EasyHap group pie chart">
 </p>
 
 ## Geographic haplotype maps
 
-When latitude and longitude are supplied in columns 3 and 4 of `sample_group.tsv`, EasyHap can overlay local haplotype composition on a geographic map.
-
-Use:
+If `sample_group.tsv` contains latitude/longitude:
 
 ```text
 --map-style auto
@@ -133,8 +121,6 @@ Use:
 --map-style none
 ```
 
-The default `auto` generates a pie-chart map whenever usable coordinates are available.
-
 Possible outputs:
 
 ```text
@@ -142,46 +128,26 @@ Possible outputs:
 *.HaplotypeMapStackedBar.<format>
 ```
 
-Samples sharing the same latitude/longitude are aggregated into one sampling location. The optional fifth `location` column is used as a map label when the number of sites is small enough to keep labels readable.
-
-Geographic plots support both `--plot-hap-level hap` and `--plot-hap-level cluster` and use the shared palette controlled by `--hap-palette`.
+Samples sharing one coordinate are aggregated. An optional fifth location column can provide labels.
 
 <p align="center">
-  <img src="images/Geographic_hap.png" width="700" alt="EasyHap hap">
+  <img src="images/Geographic_hap.png" width="700" alt="EasyHap geographic haplotype map">
 </p>
 
 ## Haplotype network
 
-Output:
-
 ```text
 *.HaplotypeNetwork.<format>
-```
-
-EasyHap builds a minimum-spanning network from pairwise differences among displayed unique haplotypes.
-
-Main features:
-
-- node size represents haplotype copy count;
-- node sectors represent biological-group composition;
-- node labels show the haplotype ID and `n=`;
-- edge labels represent the number of differing variant states between connected haplotypes.
-
-The corresponding network topology is written to:
-
-```text
 *.HaplotypeNetworkEdges.tsv
 ```
 
-The network is generated by default with `--plot`. Use `--no-network` to disable it.
+The minimum-spanning network uses node size for count and node sectors for biological-group composition. It is generated by default with `--plot`; disable it with `--no-network`.
 
 <p align="center">
-  <img src="images/network_hap.png" width="400" alt="EasyHap net">
+  <img src="images/network_hap.png" width="400" alt="EasyHap haplotype network">
 </p>
 
 ## Trait boxplots
-
-Output pattern:
 
 ```text
 *.<trait>.TraitBoxplot.<format>
@@ -189,24 +155,25 @@ Output pattern:
 
 Features:
 
-- colored boxes
-- no raw scatter-point overlay
-- `n=` for each class
-- Kruskal-Wallis p-value
-- significant BH-adjusted pairwise Mann-Whitney U annotations
+- colored boxes;
+- no raw scatter-point overlay;
+- `n=` for each class;
+- Kruskal-Wallis p-value;
+- significant BH-adjusted pairwise Mann-Whitney U annotations.
 
 <p align="center">
-  <img src="images/boxplot.png" width="400" alt="boxplot">
+  <img src="images/boxplot.png" width="400" alt="EasyHap trait boxplot">
 </p>
 
 ## Shared haplotype palette
 
-The same palette controls colors in:
+The same palette is used consistently for applicable class-based plots:
 
-- group pie charts
-- group stacked barplots
-- geographic haplotype pie/bar maps
-- trait boxplots
+- group pie charts;
+- group stacked bars;
+- geographic composition maps;
+- trait boxplots;
+- group-composition sectors in the haplotype network.
 
 Example:
 
@@ -214,9 +181,11 @@ Example:
 --hap-palette "#4E79A7,#F28E2B,#E15759,#76B7B2,#59A14F,#EDC948"
 ```
 
-Colors are assigned to displayed classes in order. If more classes exist than supplied colors, the palette is reused cyclically.
+## LD heatmap
 
-## LD heatmap palette
+```text
+*.LD_r2_Heatmap.<format>
+```
 
 Use:
 
@@ -224,10 +193,8 @@ Use:
 --ld-cmap magma
 ```
 
-The parameter accepts a Matplotlib colormap name. Default: `viridis`.
-
 <p align="center">
-  <img src="images/LD.png" width="400" alt="LD">
+  <img src="images/LD.png" width="400" alt="EasyHap LD heatmap">
 </p>
 
 ## Haplotype versus cluster plotting
@@ -244,22 +211,14 @@ Cluster view:
 --plot-hap-level cluster
 ```
 
-The heatmap and applicable class-based plots use the selected level.
-
 ## Minimum displayed class count
 
 ```text
 --plot-min-count 1
 ```
 
-Increasing this value hides low-count classes from plots. It is a visualization filter and does not redefine the core haplotype reconstruction.
+Increasing this value hides low-count classes from plots. It does not redefine reconstruction or the underlying output tables.
 
-## Suggested figure workflow
+## v1.3 interpretation reminder
 
-For publication work, a practical approach is:
-
-1. Generate PDF and SVG outputs.
-2. Select a haplotype palette with sufficient contrast.
-3. Use the same palette consistently across pie, stacked-bar, and trait plots.
-4. Use an LD colormap appropriate for a continuous 0–1 scale.
-5. Edit final labels or panel arrangements in vector-graphics software if needed.
+Plot labels may still use the historical word “haplotype” in filenames and figure names for backward compatibility. In `genotype` mode, the displayed classes are phase-independent multilocus genotype states; in `copy` mode, they are chromosome-copy-resolved haplotypes.

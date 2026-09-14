@@ -1,22 +1,23 @@
-EasyHap can compare quantitative trait distributions among haplotype or cluster classes.
+# Trait Association
 
-Required input:
-
-```text
-traits.tsv
-```
+EasyHap compares quantitative trait distributions among reconstructed haplotype/state classes or their sequence-similarity clusters.
 
 Typical command:
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --traits traits.tsv --plot --outdir trait_results
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --traits traits.tsv \
+  --mode genotype \
+  --plot \
+  --outdir trait_results
 ```
 
 ## Trait table
 
-`traits.tsv` must be TAB-delimited with a header. The first column identifies accessions and subsequent columns contain trait values.
-
-See [Input Files](Input-Files).
+`traits.tsv` is TAB-delimited with a header. The first column identifies accessions; subsequent columns contain trait values. See [Input Files](Input-Files).
 
 ## Haplotype-wise summary
 
@@ -32,51 +33,44 @@ For each trait and class, EasyHap reports:
 - class mean
 - standard deviation
 - overall trait mean
-- absolute effect: class mean minus overall mean
+- absolute effect (class mean - overall mean)
 - relative effect percentage
 
 ## Overall significance test
 
-For classes with at least two valid observations, EasyHap performs a **Kruskal-Wallis test** across the eligible classes.
-
-The result is recorded in:
+For classes with sufficient valid observations, EasyHap performs a **Kruskal-Wallis test** across eligible classes. Results are stored in:
 
 ```text
 *.TraitAssociationTests.tsv
 ```
 
-## Pairwise significance tests
+## Pairwise tests
 
-For each pair of eligible classes, EasyHap performs a two-sided **Mann-Whitney U test**.
+For eligible class pairs, EasyHap performs two-sided **Mann-Whitney U tests**. Pairwise p-values for each trait are adjusted by **Benjamini-Hochberg** and stored as `padj_BH`.
 
-Pairwise p-values for each trait are corrected using the **Benjamini-Hochberg** procedure and stored as `padj_BH`.
+The plot annotates significant adjusted comparisons (`P < 0.05`) and limits the number of displayed brackets to keep figures readable.
 
-The trait plot displays significant pairwise comparisons with adjusted $P < 0.05$. To avoid excessive annotations, the plotting routine displays up to eight of the most significant pairwise comparisons.
+## Trait boxplots
 
-## Trait boxplot
-
-With `--plot`, EasyHap creates one boxplot per trait:
+With `--plot`:
 
 ```text
-*.<trait>.TraitBoxplot.pdf
+*.<trait>.TraitBoxplot.<format>
 ```
 
-The plot includes:
+Features include:
 
-- one colored boxplot per displayed class
-- sample count (`n=`) for each class
-- Kruskal-Wallis p-value in the title
-- significant pairwise brackets and stars when applicable
+- one colored boxplot per displayed class;
+- `n=` sample count;
+- Kruskal-Wallis p-value;
+- significant pairwise brackets/stars;
+- no raw scatter-point overlay.
 
-Raw-data scatter points are **not** overlaid.
-
-Haplotype colors are controlled by the same palette used for group pie and stacked barplots:
+Colors follow the shared haplotype palette used by group composition plots:
 
 ```bash
 --hap-palette "#4E79A7,#F28E2B,#E15759,#76B7B2,#59A14F"
 ```
-
-> **Figure placeholder:** Trait boxplot with haplotype colors and significance brackets.
 
 ## Superior-haplotype candidate table
 
@@ -86,12 +80,18 @@ Output:
 *.SuperiorHaplotypeCandidates.tsv
 ```
 
-This table ranks classes by effect size and reports whether each class has a higher, lower, or neutral mean relative to the overall mean.
+This is a descriptive candidate table based on class effects relative to the overall mean. A large effect does not by itself establish statistical significance or biological causality.
 
-**Important:** this is a descriptive candidate table. A large effect does not by itself establish causality or statistical significance.
+## Genotype versus copy interpretation
 
-## Hybrid-mode interpretation
+In `genotype` mode, each sample contributes one phase-independent multilocus class.
 
-In `hybrid` mode, `HapGroup.tsv` uses the sample-level diplotype/multiplotype class (for example `Hap001_Hap004`) for `Hap`-level trait association. Therefore the trait test compares sample-level haplotype combinations rather than individual chromosome-copy haplotypes.
+In `copy` mode, `HapGroup.tsv` contains a sample-level diplotype/multiplotype class such as:
 
-If `--plot-hap-level cluster` is used, analysis/plotting uses the corresponding sample-level cluster class.
+```text
+Hap001_Hap004
+```
+
+Therefore haplotype-level trait association compares **sample-level combinations**, not individual chromosome-copy haplotypes in isolation.
+
+With `--plot-hap-level cluster`, the corresponding sample-level cluster class is used.

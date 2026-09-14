@@ -1,4 +1,4 @@
-### EasyHap 1.2.0
+### EasyHap 1.3.0
 
 **Start**
 - [Home](Home)
@@ -11,7 +11,7 @@
 - [Prepare Command](Prepare-Command)
 
 **Analysis**
-- [Inbred and Hybrid Modes](Inbred-and-Hybrid-Modes)
+- [Genotype and Copy Modes](Inbred-and-Hybrid-Modes)
 - [Haplotype Analysis](Haplotype-Analysis)
 - [Population Analysis](Population-Analysis)
 - [Trait Association](Trait-Association)
@@ -26,4 +26,4 @@
 - [GUI Guide](GUI-Guide)
 - [FAQ and Troubleshooting](FAQ-and-Troubleshooting)
 
-[EasyHap repository](https://github.com/Guangqi-He/EasyHap)
+[EasyHap repository](https://github.com/Guangqi-He/EasyHap) · [v1.3 release](https://github.com/Guangqi-He/EasyHap/releases/tag/v1.3)

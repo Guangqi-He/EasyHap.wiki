@@ -1,48 +1,49 @@
-EasyHap constructs regional haplotypes from the variants retained in each requested interval.
+# Haplotype / Multilocus Genotype Analysis
+
+EasyHap constructs regional multilocus states from retained variants. In v1.3, the biological interpretation depends explicitly on `--mode genotype` versus `--mode copy`.
 
 ## Analysis sequence
 
 A typical region follows this sequence:
 
-1. Read variants in the requested region.
-2. Optionally restrict variants with `--gene-feature exon|intron|cds|utr` using the primary overlapping gene from the supplied GFF3/GTF.
-3. Optionally apply Fisher-based group filtering.
-4. Convert REF/ALT alleles to compact EasyHap tokens.
-5. Reconstruct sample haplotype sequence(s) according to `--mode`.
-6. Collapse identical sequences into unique haplotype IDs (`Hap001`, `Hap002`, ...).
-7. Cluster similar haplotypes using sequence distance.
-8. Write haplotype tables and sequence exports.
-9. Run population, trait, LD, network, geographic, and visualization modules as applicable.
+1. Read regional variants from VCF/BCF or PLINK BED/BIM/FAM.
+2. Optionally restrict variants with `--gene-feature exon|intron|cds|utr`.
+3. Optionally apply two-group Fisher filtering.
+4. Convert alleles to EasyHap tokens while preserving multiallelic identity.
+5. Identify overlapping/deletion-contained records and write `*.VariantOverlap.tsv`.
+6. Infer deletion-supported structural-absence masks (`ABS`) where justified.
+7. Reconstruct one phase-independent multilocus state per sample (`genotype`) or one state per chromosome copy (`copy`).
+8. Collapse identical sequences into unique IDs (`Hap001`, `Hap002`, ...).
+9. Cluster similar sequences using non-missing/non-absence comparable sites.
+10. Write sequence exports and downstream population, trait, LD, network, geographic, and plotting outputs as applicable.
 
-Because gene-feature and Fisher filters are applied before haplotype reconstruction, either filter can change the resulting haplotype definitions.
+Because gene-feature and Fisher filters are applied before reconstruction, either filter can change the resulting haplotype/state definitions.
 
-> **Figure placeholder:** Haplotype reconstruction workflow from VCF genotypes to `Hap001`, `Hap002`, etc.
+## Phase-independent genotype reconstruction
 
-## Gene-feature-based variant selection
-
-When a GFF3/GTF annotation is supplied, `--gene-feature` can restrict haplotype reconstruction to variants in a biologically defined part of the primary overlapping gene.
+`--mode genotype` is the default. At each site, called allele tokens are canonicalized so allele order does not matter:
 
 ```text
---gene-feature all
---gene-feature exon
---gene-feature intron
---gene-feature cds
---gene-feature utr
+0/1 and 1/0 -> same state
 ```
 
-The primary gene is the overlapping gene/transcript with the greatest overlap with the requested interval.
+The final regional sequence therefore represents a **multilocus genotype state**, not a claim about chromosome-copy phase.
 
-For `intron`, EasyHap infers intronic segments from the selected gene span after subtracting exon intervals. If exon records are unavailable, CDS and UTR intervals are used as an exon-like fallback.
+Heterozygous representation is controlled by `--hetero-policy slash|iupac|missing`.
 
-The filter is positional: only variants whose genomic positions fall inside the retained feature intervals are passed to downstream haplotype reconstruction.
+## Copy-resolved reconstruction
 
-## Compact allele representation
+`--mode copy` reconstructs a separate sequence for each chromosome copy. EasyHap infers ploidy from GT allele count.
 
-EasyHap uses short tokens so that SNPs, indels, multiallelic sites, and symbolic SV/PAV alleles can coexist in the same haplotype table.
+Before reconstruction, EasyHap validates phase. An unphased heterozygous GT causes an error because slash-delimited allele order must not be treated as biological phase.
 
-### SNPs and short MNPs
+## Allele representation
 
-Short nucleotide alleles are retained as sequence strings, for example:
+EasyHap uses compact tokens so SNPs, indels, multiallelic sites, symbolic SV/PAV alleles, missing calls, and structural absence can coexist in one regional matrix.
+
+### SNPs and short sequence alleles
+
+Short sequence states are retained directly when practical:
 
 ```text
 A
@@ -51,38 +52,85 @@ AT
 GC
 ```
 
-### Insertions and deletions
+### Indels and multiallelic identity
 
-For ordinary ALT alleles whose length differs from REF:
+Simple indels can be represented by length-aware tokens, but v1.3 also preserves **which VCF ALT allele** generated a state. This prevents distinct alleles from collapsing simply because their lengths are equal.
 
-```text
-+3
--2
-```
-
-indicate a 3-bp insertion or 2-bp deletion relative to REF.
-
-For indel/SV sites with a long REF allele, the reference state can be compacted, for example:
+For example, with:
 
 ```text
-REF5
+REF=A
+ALT=AT,AG
 ```
 
-### Symbolic alleles
+the two +1-bp ALT alleles remain distinct states.
 
-Symbolic VCF alleles such as `<INS>`, `<DEL>`, or `<PAV>` are converted to compact states. When `SVLEN` is available and non-zero, its signed length is used where possible.
+### Symbolic structural alleles
 
-### Missing alleles
+Symbolic alleles such as `<INS>`, `<DEL>`, and `<PAV>` are represented using the available VCF allele class and structural metadata such as `SVTYPE`, `END`, and `SVLEN` where possible.
 
-Missing or invalid allele states are represented as:
+## `N` versus `ABS`
+
+Version 1.3 distinguishes ordinary missing data from genuine genomic absence:
 
 ```text
-N
+N    no-call / missing genotype
+ABS  structural/genomic absence
 ```
 
-## Unique haplotype IDs
+### Direct spanning deletion
 
-Identical reconstructed haplotype sequences are collapsed. Haplotypes are ordered primarily by the number of accessions carrying the sequence and assigned IDs such as:
+A VCF `*` allele denotes a spanning deletion state and is represented as `ABS`.
+
+### Downstream markers inside a deletion
+
+When an explicit deletion/PAV allele has a known interval, EasyHap can mask downstream variants inside that interval as `ABS` **only when the sample/copy genotype supports the deletion**.
+
+Important safeguards:
+
+- ordinary missing GTs are never automatically converted into genomic absence;
+- in genotype mode, downstream absence is inferred conservatively when all called copies support the deletion;
+- in copy mode, a heterozygous deletion is assigned to copies only when the genotype is phased;
+- an unphased heterozygous deletion is not arbitrarily assigned to one copy.
+
+### Distance treatment of structural absence
+
+A large deletion can span many downstream SNPs. Counting every downstream absent marker as an independent difference would over-weight a single biological event. EasyHap therefore treats deletion-derived downstream `ABS` positions as non-comparable for haplotype-distance calculation, while the causal deletion/PAV variant itself remains informative.
+
+## Overlapping variant report
+
+Every analyzed region writes:
+
+```text
+*.VariantOverlap.tsv
+```
+
+Columns include:
+
+```text
+BlockID
+Variant1
+Variant2
+CHROM
+Start1
+End1
+Start2
+End2
+Relationship
+Action
+```
+
+Relationships include:
+
+- `contained_in_deletion` — downstream state may be structurally masked when genotype evidence supports the deletion;
+- `shared_start` — records are retained separately;
+- `overlap_or_nested` — records are retained separately and explicitly reported.
+
+EasyHap does not claim to automatically reinterpret arbitrary caller-specific complex-SV representations into one universal complex allele.
+
+## Unique IDs
+
+Identical reconstructed sequences are collapsed and assigned IDs such as:
 
 ```text
 Hap001
@@ -90,42 +138,31 @@ Hap002
 Hap003
 ```
 
-## Haplotype clustering
+IDs are ordered primarily by the number of accessions carrying the sequence.
 
-EasyHap also groups similar unique haplotypes into clusters such as:
+## Sequence clustering
+
+Similar unique sequences are grouped into clusters such as:
 
 ```text
 HapC1
 HapC2
 ```
 
-The distance between two haplotype sequences is the fraction of compared, non-missing sites that differ:
+The basic distance is the fraction of **comparable** sites that differ. Ordinary missing `N` and deletion-derived non-comparable `ABS` states are excluded where appropriate from pairwise comparison. If no sites can be compared, the distance is treated as maximally different.
 
-```text
-distance = mismatching non-missing sites / compared non-missing sites
-```
+Two reconstructed states are connected when their distance is at or below `--cluster-threshold` (default `0.15`). Clusters are connected components, so membership is transitive.
 
-Missing `N` sites are excluded from the comparison. If no sites can be compared, the distance is treated as 1.
+## Minimum-spanning network
 
-Two haplotypes are connected when their distance is less than or equal to `--cluster-threshold` (default `0.15`). Clusters are the connected components of this haplotype network.
+With `--plot`, EasyHap generates a minimum-spanning network unless `--no-network` is used.
 
-Because clustering uses connected components, membership is transitive: HapA can cluster with HapC through HapB even when HapA and HapC are not directly within the threshold.
+The displayed network contains:
 
-## Minimum-spanning haplotype network
-
-When `--plot` is enabled, EasyHap generates a minimum-spanning network of the retained unique haplotypes unless `--no-network` is specified.
-
-For every pair of displayed unique haplotypes, EasyHap counts the number of differing variant states. These distances define a complete weighted graph, which is reduced to a minimum spanning tree.
-
-The network plot shows:
-
-- one node per displayed unique haplotype;
-- node size proportional to haplotype copy count;
-- pie sectors within each node showing biological-group composition;
-- edge labels showing the number of differing variant states;
-- haplotype ID and copy count (`n=`) beside each node.
-
-`--plot-min-count` also controls which low-count haplotypes are omitted from the displayed network.
+- one node per displayed unique state/haplotype;
+- node size proportional to copy/count;
+- node sectors showing group composition;
+- edge labels showing pairwise state differences used for the network representation.
 
 Outputs:
 
@@ -134,9 +171,9 @@ Outputs:
 *.HaplotypeNetworkEdges.tsv
 ```
 
-## Sequence export
+## Sequence exports
 
-Unique haplotypes are exported to:
+EasyHap writes unique reconstructed states in:
 
 ```text
 *.Haplotype.fa
@@ -145,22 +182,16 @@ Unique haplotypes are exported to:
 *.AlleleStateMap.tsv
 ```
 
-Because PHYLIP/NEXUS sequence matrices require compact single-character states, complex allele tokens are mapped to single-character symbols. `AlleleStateMap.tsv` records the mapping from original tokens to encoded states at each variant position.
+Because arbitrary token strings cannot always be represented directly in FASTA/PHYLIP/NEXUS single-character state matrices, `AlleleStateMap.tsv` records the mapping between original EasyHap tokens and encoded export characters.
 
-## Example: multiallelic diploid data
+## Example
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --mode inbred --outdir haplotype_results
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --mode genotype \
+  --plot \
+  --outdir haplotype_results
 ```
-
-## Haplotype heatmap
-
-With `--plot`, EasyHap creates a REF/ALT/missing heatmap with:
-
-- square cells
-- black cell borders
-- dynamically sized allele text inside cells, controlled by `--cell-text auto|always|never`
-- REF/ALT/missing color legend
-- optional gene structure + variant connectors when GFF information is supplied
-
-See [Visualization](Visualization).

@@ -1,52 +1,72 @@
+# Output Files
+
 Output filenames are prefixed by the analyzed region, for example:
 
 ```text
 Chr01_100000_120000.HapSummary.tsv
 ```
 
-Exact files depend on the supplied inputs and enabled analyses.
+Exact files depend on supplied inputs and enabled analyses. EasyHap 1.3 also writes run-level log/performance files in the output directory.
 
-## Log file
+## Run-level files
 
 ### `EasyHap.log`
 
-Batch-level processing log containing completed, skipped, and failed regions.
+Records completed, skipped, and failed regions. Regions with fewer retained variants than `--min-variants`, including after optional filters, are recorded as skipped when applicable.
 
-Regions with fewer retained variants than `--min-variants` are skipped and recorded here.
+The log also contains a performance line at the end of the run.
 
----
+### `EasyHap.performance.tsv`
 
-## Core haplotype outputs
+Appends one machine-readable row per `analyze` run with:
+
+```text
+Timestamp
+OS
+Backend
+Status
+Samples
+Completed_regions
+Retained_variants
+Runtime_s
+Peak_RAM_GB
+```
+
+`Runtime_s` is wall-clock analysis time. `Peak_RAM_GB` is the peak resident memory/working-set observed for the EasyHap process tree during that analysis window.
+
+## Core reconstruction outputs
 
 ### `*.HapSummary.tsv`
 
-Summarizes unique haplotypes.
+Summarizes unique reconstructed sequences/classes.
 
 Main fields include:
 
-- `Hap`
-- `ClusterID`
-- one column per variant position
-- `Accession`
-- `Number`
+```text
+Hap
+ClusterID
+<one column per retained variant>
+Accession
+Number
+```
 
-The first auxiliary rows describe chromosome and position information.
+`Number` is the number of distinct accessions carrying the unique reconstructed sequence.
 
-`Number` is the number of accessions carrying the unique haplotype.
+In `genotype` mode, each sample contributes one phase-independent sequence. In `copy` mode, unique copy sequences are reconstructed separately.
 
 ### `*.HapGroup.tsv`
 
-One row per sample, combining:
+One row per sample combining:
 
-- sample-level haplotype class (`Hap`)
-- cluster class (`ClusterID`)
-- `Accession`
-- `Type` / group
-- trait columns when `traits.tsv` is supplied
+```text
+Hap
+ClusterID
+Accession
+Type
+<optional trait columns>
+```
 
-In hybrid mode, `Hap` is a sample-level diplotype/multiplotype string built from chromosome-copy haplotypes.
-
----
+In copy mode, `Hap` is a stable sample-level diplotype/multiplotype label built from chromosome-copy haplotype IDs.
 
 ## Processed variant tables
 
@@ -54,7 +74,7 @@ Written unless `--no-processed` is used.
 
 ### `*.ProcessedVariants.tsv`
 
-Columns:
+v1.3 columns:
 
 ```text
 CHROM
@@ -63,90 +83,99 @@ ID
 REF
 ALT
 AlleleTokens
+SVTYPE
+END
+SVLEN
+DeletionAlleleIndices
 ```
+
+The additional structural fields support explicit deletion/PAV and genomic-absence handling.
 
 ### `*.SampleGenotypeTokens.tsv`
 
-Contains variant identifiers followed by tokenized genotypes for every analyzed sample.
+Contains variant identifiers followed by tokenized genotypes for all analyzed samples. The output preserves `|` versus `/` according to whether the VCF GT was phased.
 
----
+## Variant-overlap report
 
-## Haplotype sequence exports
+### `*.VariantOverlap.tsv`
+
+New in v1.3. Written for analyzed regions and explicitly records overlapping relationships among retained variants.
+
+Columns:
+
+```text
+BlockID
+Variant1
+Variant2
+CHROM
+Start1
+End1
+Start2
+End2
+Relationship
+Action
+```
+
+Typical relationships/actions include:
+
+- `contained_in_deletion` -> structural-absence masking when genotype evidence supports the deletion;
+- `shared_start` -> retained separately;
+- `overlap_or_nested` -> retained separately and reported.
+
+The table may contain only the header when no overlapping pair is found.
+
+## Sequence exports
 
 ### `*.Haplotype.fa`
 
-FASTA representation of unique haplotypes using single-character encoded states.
+FASTA-like single-character encoding of unique reconstructed sequences.
 
 ### `*.Haplotype.phy`
 
-PHYLIP representation of unique haplotypes.
+PHYLIP representation.
 
 ### `*.Haplotype.nex`
 
-NEXUS representation of unique haplotypes.
+NEXUS representation.
 
 ### `*.AlleleStateMap.tsv`
 
-Maps the original allele token at each position to the single-character state used in sequence export.
+Maps original EasyHap tokens at each position to the single-character state used in the alignment exports.
 
-EasyHap 1.1.0 does **not** output `Haplotype_sample.fa`.
-
----
+EasyHap does not generate a separate `Haplotype_sample.fa` file; sample assignments are available from `HapGroup.tsv`/`HapSummary.tsv`.
 
 ## Population statistics
 
 ### `*.HaplotypeFrequency.tsv`
 
-Columns:
-
 ```text
 Group
 Haplotype
 Count
 Frequency
 ```
+
+In copy mode this table is based on chromosome-copy haplotypes.
 
 ### `*.HaplotypeDiversity.tsv`
 
-Columns:
-
-```text
-Group
-N_haplotype_copies
-N_haplotypes
-Haplotype_diversity_Hd
-```
+Includes group, contributing haplotype-copy/state count, observed haplotype count, and `Haplotype_diversity_Hd`.
 
 ### `*.PrivateHaplotypes.tsv`
 
-Columns:
+Reports haplotypes/classes observed in only one of at least two biological groups.
 
-```text
-Group
-Haplotype
-Count
-Frequency
-```
-
-Private haplotypes are only reported when a haplotype occurs in one of at least two biological groups.
-
----
-
-## Fisher filtering output
+## Fisher filtering
 
 ### `*.FisherFilter.tsv`
 
-Generated only when Fisher filtering is enabled.
+Generated only when Fisher filtering is enabled. Contains variant coordinates, group-specific ALT/REF sample counts, p-values, adjusted values, and the keep decision.
 
-Contains variant coordinates, group-specific ALT/REF sample counts, raw p-values, adjusted p-values, and whether the variant was retained.
-
----
-
-## Gene-feature filtering output
+## Gene-feature filtering
 
 ### `*.GeneFeatureFilter.tsv`
 
-Generated when `--gene-feature` is set to `exon`, `intron`, `cds`, or `utr` and the region proceeds past the minimum-variant check.
+Generated when `--gene-feature` is `exon`, `intron`, `cds`, or `utr` and the region passes the required variant checks.
 
 Columns:
 
@@ -159,160 +188,62 @@ FinalRetainedVariants
 Intervals
 ```
 
-`OriginalVariants` is the number of variants initially read from the requested region. `FeatureRetainedVariants` is the number remaining after gene-feature filtering. `FinalRetainedVariants` is the number remaining after subsequent pre-haplotype filtering, including optional Fisher filtering.
-
-`Intervals` lists the genomic intervals used for the selected feature.
-
 ## Trait outputs
-
-Generated when usable trait data are supplied.
 
 ### `*.TraitHaplotypeSummary.tsv`
 
-Haplotype/class-level descriptive statistics for each trait.
-
-Key fields:
-
-```text
-Trait
-Class
-N
-Mean
-SD
-Overall_mean
-Effect
-Relative_effect_percent
-```
+Class-level descriptive statistics for each trait, including N, mean, SD, overall mean, effect, and relative effect percentage.
 
 ### `*.TraitAssociationTests.tsv`
 
-Contains overall Kruskal-Wallis tests and pairwise Mann-Whitney U tests.
-
-Key fields include:
-
-```text
-Trait
-Comparison
-Class1
-Class2
-Test
-pvalue
-padj_BH
-```
+Contains Kruskal-Wallis overall tests and pairwise Mann-Whitney U tests, including BH-adjusted p-values.
 
 ### `*.SuperiorHaplotypeCandidates.tsv`
 
-Descriptive ranking of classes by effect relative to the overall trait mean.
-
-This table is not a causal inference result.
-
----
+Descriptive ranking of classes by effect relative to the overall trait mean. This table is not a causal inference result.
 
 ## LD output
 
 ### `*.LD_r2_matrix.tsv`
 
-Square dosage-based pairwise $r^2$ matrix.
+Square dosage-based $r^2$ matrix. A separate `LD_r2_pairs.tsv` file is not generated.
 
-EasyHap 1.1.0 does **not** output `LD_r2_pairs.tsv`.
+## Network output
 
----
-
-## Haplotype network topology
-
-### `*.HaplotypeNetworkEdges.tsv`
-
-Generated with the haplotype network when `--plot` is enabled unless `--no-network` is used.
-
-Columns:
+When plotting/network generation is enabled:
 
 ```text
-Haplotype1
-Haplotype2
-MutationalDistance
+*.HaplotypeNetwork.<format>
+*.HaplotypeNetworkEdges.tsv
 ```
 
-Each row represents one edge in the minimum-spanning haplotype network. `MutationalDistance` is the number of differing variant states between the two connected haplotypes.
+The edge table records the network topology/distances underlying the minimum-spanning network.
 
-## Plot outputs
+## Figures
 
-Generated with `--plot`.
+With `--plot`, applicable outputs can include:
+
+```text
+*.HaplotypeHeatmap.<format>
+*.GeneHaplotype.<format>
+*.GroupStackedBar.<format>
+*.GroupPieChart.<format>
+*.HaplotypeMapPie.<format>
+*.HaplotypeMapStackedBar.<format>
+*.HaplotypeNetwork.<format>
+*.<trait>.TraitBoxplot.<format>
+*.LD_r2_Heatmap.<format>
+```
 
 The extension follows `--plot-format`.
 
-### Haplotype plot
+## Structural absence in tables and figures
+
+Version 1.3 uses:
 
 ```text
-*.HaplotypeHeatmap.pdf
+N    ordinary missing/no-call genotype
+ABS  structural/genomic absence
 ```
 
-or, with cluster plotting:
-
-```text
-*.ClusterHaplotypeHeatmap.pdf
-```
-
-### Gene + haplotype plot
-
-```text
-*.GeneHaplotype.pdf
-```
-
-or:
-
-```text
-*.GeneClusterHaplotype.pdf
-```
-
-This plot requires a compatible overlapping gene model from the GFF3/GTF input.
-
-### Group plots
-
-```text
-*.GroupStackedBar.pdf
-*.GroupPieChart.pdf
-```
-
-### Geographic haplotype maps
-
-Generated when usable latitude/longitude values are present in `sample_group.tsv` and geographic plotting is not disabled. Depending on `--map-style`:
-
-```text
-*.HaplotypeMapPie.pdf
-*.HaplotypeMapStackedBar.pdf
-```
-
-### Haplotype network plot
-
-```text
-*.HaplotypeNetwork.pdf
-```
-
-The network plot is generated by default with `--plot` and can be disabled with `--no-network`.
-
-### Trait plots
-
-```text
-*.<trait>.TraitBoxplot.pdf
-```
-
-### LD plot
-
-```text
-*.LD_r2_Heatmap.pdf
-```
-
-The LD plot can still show a regional baseline when no gene model is available; a GFF3/GTF adds the gene structure track.
-
-## Removed outputs
-
-The current 1.1.0 workflow intentionally does not generate:
-
-```text
-*.LD_r2_pairs.tsv
-*.Haplotype_sample.fa
-*.IntegratedPlots.pdf
-*.EasyHapResearchReport.pdf
-```
-
-Figures are written as standalone outputs.
+This distinction can appear in reconstructed token matrices and heatmaps. `ABS` has a separate visualization color controlled by `--absence-color`.

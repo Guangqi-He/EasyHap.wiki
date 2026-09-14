@@ -1,57 +1,80 @@
-EasyHap separates **ploidy** from **haplotype reconstruction strategy**. Haploid, diploid, and polyploid genotypes can be read in either workflow, but the biological interpretation of `inbred` and `hybrid` differs.
+# Genotype and Copy Modes
 
-## `inbred` mode
+EasyHap 1.3 explicitly separates **phase-independent multilocus genotype analysis** from **copy-resolved haplotype reconstruction**.
 
-Use `--mode inbred` for highly homozygous/inbred/selfing materials or when one consensus haplotype sequence per sample is desired.
+The preferred mode names are:
 
-At each variant, EasyHap combines the alleles observed in the sample into one token. Homozygous sites remain a single allele, while heterozygous sites are handled by `--hetero-policy`.
+```text
+genotype   # phase-independent; default
+copy       # chromosome-copy-resolved
+```
 
-Example:
+For backward compatibility, legacy aliases are still accepted:
+
+```text
+inbred  = genotype
+hybrid  = copy
+```
+
+## `genotype` mode — default
+
+Use `--mode genotype` when chromosome-copy assignment is not required. This mode accepts **phased or unphased VCF/BCF** and is also the only mode available for PLINK BED/BIM/FAM input.
+
+At each variant, the called allele states are canonicalized into one phase-independent sample state. Therefore:
+
+```text
+0/1 == 1/0
+0|1 == 1|0   # when only the phase-independent state is required
+```
+
+Conceptually, one multilocus sequence/class is reconstructed per sample.
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --mode inbred --outdir inbred_results
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --mode genotype \
+  --outdir genotype_results
 ```
 
 ### Heterozygous-site policies
 
+`--hetero-policy` controls how heterozygous states are represented in genotype mode.
+
 #### `slash` — default
 
-Distinct called allele tokens are joined with `/`.
-
-Conceptual examples:
+Distinct called tokens are sorted and joined with `/`:
 
 ```text
-A + G  -> A/G
-A + +3 -> A/+3
+A + G   -> A/G
+G + A   -> A/G
+A + +3  -> +3/A   # canonical order is used internally
 ```
 
-This preserves an explicit representation of the observed states.
+The key property is that allele order does not create different genotype states.
 
 #### `iupac`
 
-When all observed heterozygous states are single-nucleotide A/C/G/T alleles, EasyHap converts them to the corresponding IUPAC ambiguity code.
-
-For non-SNP combinations that cannot be represented by an IUPAC nucleotide symbol, EasyHap falls back to the normal multi-state representation.
+If all distinct states are single-nucleotide A/C/G/T alleles, the corresponding IUPAC ambiguity code is used. Non-SNP combinations fall back to the normal multi-state representation.
 
 #### `missing`
 
-Heterozygous sites are encoded as missing (`N`).
+Heterozygous sites are represented as `N` and therefore do not contribute as a called genotype state at that site.
 
-Use this when heterozygous positions should not contribute to the consensus haplotype distance.
+## `copy` mode — copy-resolved haplotypes
 
-## `hybrid` mode
-
-Use `--mode hybrid` when phased chromosome-copy haplotypes should be retained separately, such as heterozygous outcrossing material or phased polyploid data.
-
-Example with triploid data:
+Use `--mode copy` only when allele order across variants represents chromosome-copy phase.
 
 ```bash
-easyhap analyze --vcf demo_triploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --mode hybrid --outdir triploid_hybrid_results
+easyhap analyze \
+  --vcf phased.vcf.gz \
+  --region Chr10:100000-120000 \
+  --mode copy \
+  --outdir copy_results
 ```
 
-EasyHap determines a sample's ploidy from its genotype fields and reconstructs one sequence for each chromosome copy.
-
-For a triploid sample, the conceptual result is:
+For a triploid sample, EasyHap may reconstruct:
 
 ```text
 Sample01 copy 1 -> Hap001
@@ -61,45 +84,76 @@ Sample01 copy 3 -> Hap004
 
 ### Phasing requirement
 
-Chromosome-copy reconstruction assumes that allele order across phased genotype calls carries haplotypic meaning. Therefore, properly phased genotypes are particularly important in `hybrid` mode.
+EasyHap does **not** internally phase genotypes. In copy mode, any heterozygous unphased genotype such as:
+
+```text
+0/1
+1/2
+0/1/1/2
+```
+
+causes an informative error rather than being interpreted as chromosome-copy phase.
+
+Homozygous calls such as `0/0` do not require meaningful phase because both copies carry the same allele.
+
+If your data are unphased, either:
+
+- use `--mode genotype`, or
+- phase the VCF with a dedicated tool before running `--mode copy`.
+
+See [Input Files](Input-Files) for Beagle, WhatsHap, and SHAPEIT5 examples.
+
+## PLINK and mode selection
+
+PLINK 1 BED stores biallelic **unphased** genotypes. Therefore PLINK input is intentionally restricted to:
+
+```text
+--mode genotype
+```
+
+The legacy alias `--mode inbred` is also accepted, but `genotype` is recommended in new commands/documentation.
 
 ## How outputs differ
 
-### Haplotype sequences
+### `HapGroup.tsv`
 
-`Haplotype.fa`, `Haplotype.phy`, and `Haplotype.nex` contain unique representative haplotype sequences in either mode.
+In genotype mode, each sample has one phase-independent class:
 
-### `HapSummary.tsv`
+```text
+Hap003
+```
 
-The `Number` field represents the number of accessions carrying each unique haplotype, not the number of chromosome copies.
-
-### Population frequency in hybrid mode
-
-`HaplotypeFrequency.tsv` counts chromosome-copy haplotypes. Therefore a diploid sample contributes up to two haplotype-copy records and a triploid sample contributes up to three.
-
-### Sample-level class in `HapGroup.tsv`
-
-In `inbred` mode, the sample class is a single haplotype ID.
-
-In `hybrid` mode, chromosome-copy haplotype IDs are sorted and joined into a sample-level diplotype/multiplotype label, for example:
+In copy mode, copy-specific haplotype IDs are sorted and joined into a stable sample-level diplotype/multiplotype label:
 
 ```text
 Hap001_Hap004
 Hap002_Hap002_Hap005
 ```
 
-Trait association uses this sample-level class when `--plot-hap-level hap` is selected.
+Trait association at haplotype level uses this sample-level class.
+
+### Population frequency
+
+In genotype mode, each sample contributes one reconstructed class.
+
+In copy mode, `HaplotypeFrequency.tsv` is based on chromosome-copy haplotypes. A diploid sample can contribute two haplotype copies; a tetraploid sample can contribute four.
+
+### Unique sequence exports
+
+`Haplotype.fa`, `Haplotype.phy`, and `Haplotype.nex` contain unique reconstructed states/haplotypes in either mode.
 
 ## Which mode should I use?
 
-| Biological/data situation | Suggested mode |
+| Data/biological question | Recommended mode |
 |---|---|
-| Haploid samples | `inbred` |
-| Highly homozygous inbred lines | `inbred` |
-| Selfing population where heterozygosity is exceptional | `inbred` |
-| Phased diploid hybrids/outcrossing accessions | `hybrid` |
-| Phased triploid/polyploid chromosome-copy analysis | `hybrid` |
-| You only want one consensus state per sample | `inbred` |
-| You need separate chromosome-copy haplotypes | `hybrid` |
+| Unphased diploid VCF | `genotype` |
+| Highly homozygous/selfing lines | `genotype` |
+| PAV-dominant analysis without copy assignment | `genotype` |
+| PLINK BED/BIM/FAM | `genotype` |
+| Haploid samples | `genotype` |
+| Phased diploid hybrids/outcrossing accessions | `copy` if copy-resolved haplotypes are needed |
+| Phased triploid/tetraploid chromosome-copy analysis | `copy` |
+| You only need one phase-independent multilocus state per sample | `genotype` |
+| You need one haplotype per chromosome copy | `copy` |
 
-The correct choice should follow the biological interpretation of the samples and the phasing quality of the VCF.
+Mode selection should follow the biological question and whether chromosome-copy phase is actually known.

@@ -1,102 +1,173 @@
-`easyhap analyze` runs the complete regional haplotype workflow.
+# `easyhap analyze`
+
+`easyhap analyze` runs the complete regional genotype/haplotype workflow: variant loading, optional filtering, reconstruction, population statistics, trait association, LD, sequence export, visualization, logging, and performance recording.
 
 ## Syntax
+
+VCF/BCF input:
 
 ```bash
 easyhap analyze --vcf <VCF> (--region <REGION> | --region-file <TSV>) [options]
 ```
 
-A VCF/BCF and one region source are required.
-
-## Example
+PLINK input:
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --traits traits.tsv --gff demo.gff3 --mode inbred --plot --plot-format pdf,svg --outdir EasyHap_results
+easyhap analyze --bfile <PREFIX> (--region <REGION> | --region-file <TSV>) [options]
 ```
 
-## Required inputs
+Provide exactly one genotype source (`--vcf` or `--bfile`) and exactly one region source (`--region` or `--region-file`).
+
+## Typical VCF example
+
+```bash
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --traits traits.tsv \
+  --gff demo.gff3 \
+  --mode genotype \
+  --plot \
+  --plot-format pdf,png \
+  --outdir EasyHap_results
+```
+
+## Typical PLINK example
+
+```bash
+easyhap analyze \
+  --bfile plink_toy \
+  --region Chr1:1-5000 \
+  --mode genotype \
+  --plot \
+  --outdir plink_results
+```
+
+## Required genotype source
 
 | Option | Description |
 |---|---|
-| `--vcf` | Phased VCF, VCF.GZ, or BCF file |
-| `--region` | One interval in `chrom:start-end` format |
-| `--region-file` | TAB-delimited batch file containing `chrom`, `start`, and `end` |
+| `--vcf` | VCF, VCF.GZ, or BCF. Phasing is required only for heterozygous genotypes in `copy` mode. Mutually exclusive with `--bfile`. |
+| `--bfile` | PLINK 1 BED/BIM/FAM common prefix, or path to any member of the trio. Supported only in phase-independent `genotype` mode. Mutually exclusive with `--vcf`. |
 
-Use `--region` or `--region-file` as the region source.
+## Required region source
+
+| Option | Description |
+|---|---|
+| `--region` | One interval in `chrom:start-end` format |
+| `--region-file` | TAB-delimited batch file containing chromosome, start, and end |
 
 ## Output directory
 
 | Option | Default | Description |
 |---|---|---|
-| `--outdir` | `EasyHap_results` | Directory receiving analysis outputs |
+| `--outdir` | `EasyHap_results` | Directory receiving analysis outputs, `EasyHap.log`, and `EasyHap.performance.tsv` |
 
 ## Optional biological inputs
 
 | Option | Description |
 |---|---|
-| `--group` | TAB-delimited sample/group file. Optional columns 3–5 may contain latitude, longitude, and a location label for geographic haplotype visualization. If omitted, all VCF samples are assigned to `All`. |
+| `--group` | TAB-delimited sample/group file. Optional columns 3–5 can contain latitude, longitude, and location. If omitted, all samples are assigned to `All`. |
 | `--traits` | TAB-delimited trait table with a header; first column is sample/accession |
-| `--trait-cols` | Comma-separated subset of trait columns; if omitted, all available trait columns are analyzed |
-| `--gff` | GFF3/GTF annotation for strand-aware gene structure visualization and optional `--gene-feature` variant filtering |
+| `--trait-cols` | Comma-separated subset of trait columns; if omitted, all usable trait columns are analyzed |
+| `--gff` | GFF3/GTF annotation for strand-aware gene structure visualization and `--gene-feature` filtering |
 
 ## Analysis options
 
 | Option | Default | Description |
 |---|---|---|
-| `--mode {inbred,hybrid}` | `inbred` | Haplotype reconstruction strategy |
-| `--hetero-policy {slash,iupac,missing}` | `slash` | Encoding of heterozygous sites in `inbred` mode |
+| `--mode {genotype,copy,inbred,hybrid}` | `genotype` | `genotype`: phase-independent multilocus state; `copy`: chromosome-copy-resolved haplotypes. `inbred` and `hybrid` are compatibility aliases. |
+| `--hetero-policy {slash,iupac,missing}` | `slash` | Heterozygous-site representation in genotype/inbred mode |
 | `--min-variants` | `2` | Regions with fewer retained variants are skipped |
-| `--cluster-threshold` | `0.15` | Maximum pairwise sequence distance used to connect haplotypes into clusters |
-| `--fisher-groups` | — | Two group names for optional pre-haplotype Fisher filtering |
+| `--cluster-threshold` | `0.15` | Maximum sequence distance used to connect reconstructed states into clusters |
+| `--fisher-groups` | — | Two comma-separated groups for optional pre-reconstruction Fisher filtering |
 | `--fisher-alpha` | — | Significance threshold for Fisher filtering |
 | `--fisher-adjust {none,bh}` | `none` | No correction or Benjamini-Hochberg correction |
-| `--vcf-backend {auto,cyvcf2,pysam,plain}` | `auto` | VCF reader backend |
+| `--vcf-backend {auto,cyvcf2,pysam,plain}` | `auto` | VCF reader backend; applies to `--vcf`, not PLINK input |
 | `--no-ld` | off | Disable LD matrix calculation and LD plot |
 | `--no-processed` | off | Disable processed allele/genotype token tables |
-| `--gene-feature {all,exon,intron,cds,utr}` | `all` | Restrict analyzed variants to the selected feature of the primary overlapping gene; non-`all` values require `--gff` |
+| `--gene-feature {all,exon,intron,cds,utr}` | `all` | Restrict retained variants to the selected feature of the primary overlapping gene; non-`all` choices require `--gff` |
 
-### Fisher filtering
+## Mode behavior
 
-Fisher filtering is performed **before haplotype reconstruction**.
+### `--mode genotype` — default
 
-For each variant and each sample, EasyHap classifies the sample as:
+Accepts phased or unphased VCF/BCF. Allele order is canonicalized, so `0/1` and `1/0` do not become different multilocus states. PLINK input uses this mode.
 
-- REF-only, or
-- ALT-present, if any called allele is non-reference.
+### `--mode copy`
 
-A two-sided Fisher exact test compares ALT presence between the two groups specified by `--fisher-groups`.
-
-Example syntax:
+Reconstructs one haplotype per chromosome copy. If a heterozygous GT is unphased, EasyHap stops with an informative error rather than treating slash-delimited allele order as phase.
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --fisher-groups "<GroupA>,<GroupB>" --fisher-alpha 0.05 --fisher-adjust bh --outdir filtered_results
+easyhap analyze --vcf phased.vcf.gz --region Chr1:1-50000 --mode copy --outdir copy_results
 ```
 
-Replace `<GroupA>` and `<GroupB>` with two labels that occur in `sample_group.tsv`.
+See [Genotype and Copy Modes](Inbred-and-Hybrid-Modes).
 
-If Fisher filtering leaves fewer than `--min-variants` variants, the region is skipped and the reason is written to `EasyHap.log`.
+## Structural absence and overlapping variants
 
-## Gene-feature variant filtering
+Version 1.3 distinguishes:
 
-Use `--gene-feature` to restrict the variants entering haplotype analysis to a selected part of the primary gene overlapping the requested interval.
+```text
+N    ordinary missing GT
+ABS  structural/genomic absence
+```
+
+Spanning-deletion `*` is represented as `ABS`. When an explicit deletion/PAV with a known interval is supported by the genotype, markers inside the deleted interval may also be masked as `ABS` for the affected sample/copy.
+
+Overlapping records are retained and described in:
+
+```text
+*.VariantOverlap.tsv
+```
+
+This includes same-start, nested/overlapping, and deletion-contained relationships.
+
+## Fisher filtering
+
+Fisher filtering is performed **before reconstruction**.
+
+For each variant, each sample is classified as REF-only or ALT-present. A two-sided Fisher exact test compares the two groups specified with `--fisher-groups`.
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region ChrDemo:900-2900 --gff demo.gff3 --gene-feature exon --plot --outdir exon_results
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --fisher-groups "<GroupA>,<GroupB>" \
+  --fisher-alpha 0.05 \
+  --fisher-adjust bh \
+  --outdir filtered_results
 ```
 
-Supported values are:
+All non-reference allele indices count as ALT-present for this filter. If too few variants remain, the region is skipped and the reason is recorded in `EasyHap.log`.
 
-- `all`: use all retained variants in the requested region; default.
-- `exon`: use variants in exon intervals.
-- `intron`: use variants in inferred intronic intervals.
-- `cds`: use variants in CDS intervals.
-- `utr`: use variants in annotated UTR intervals.
+## Gene-feature filtering
 
-Filtering is performed before haplotype reconstruction, so it changes the variants used for haplotype definition, population statistics, trait association, LD analysis, and downstream plots.
+Use `--gene-feature` to restrict variants before reconstruction:
 
-When multiple genes overlap the region, the gene/transcript with the greatest overlap is selected as the primary gene. If the selected feature contains no usable interval, or fewer than `--min-variants` variants remain, the region is skipped and the reason is written to `EasyHap.log`.
+```bash
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region ChrDemo:900-2900 \
+  --gff demo.gff3 \
+  --gene-feature exon \
+  --plot \
+  --outdir exon_results
+```
 
-When feature filtering proceeds successfully, EasyHap also writes:
+Supported values:
+
+- `all` — all retained regional variants; default
+- `exon`
+- `intron` — inferred from gene span after subtracting exonic intervals
+- `cds`
+- `utr`
+
+The primary overlapping gene/transcript is selected for this filter. Because filtering occurs before reconstruction, it can change downstream haplotypes/classes, population statistics, traits, LD, and plots.
+
+Successful non-`all` filtering writes:
 
 ```text
 *.GeneFeatureFilter.tsv
@@ -107,62 +178,71 @@ When feature filtering proceeds successfully, EasyHap also writes:
 | Option | Default | Description |
 |---|---|---|
 | `--plot` | off | Generate standalone figures |
-| `--plot-format` | `pdf` | Comma-separated figure formats: `pdf`, `svg`, `png` |
-| `--plot-hap-level {hap,cluster}` | `hap` | Display individual haplotypes or haplotype clusters |
-| `--plot-min-count` | `1` | Minimum displayed haplotype/cluster count |
-| `--cell-text {auto,always,never}` | `auto` | Control allele/base labels inside heatmap cells; `auto` uses dynamic font sizing and hides labels when they are no longer readable |
-| `--palette` | — | Compact `REF,ALT[,MISSING]` allele-heatmap palette |
-| `--ref-color` | `#70AD47` | REF cell color |
-| `--alt-color` | `#4472C4` | ALT cell color |
-| `--missing-color` | `#D9D9D9` | Missing-state cell color |
-| `--hap-palette` | built-in | Comma-separated colors shared by pie, stacked-bar, and trait boxplots |
-| `--ld-cmap` | `viridis` | Matplotlib colormap used for the LD heatmap |
-| `--map-style {auto,pie,bar,both,none}` | `auto` | Geographic haplotype overlay when latitude/longitude are available; `auto` generates a pie map |
-| `--no-network` | off | Disable minimum-spanning haplotype network output; the network is generated with `--plot` by default |
-
-### Geographic haplotype maps
-
-When columns 3 and 4 of `sample_group.tsv` contain latitude and longitude, EasyHap can visualize local haplotype composition geographically.
-
-```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --plot --map-style both --outdir map_results
-```
-
-`--map-style` accepts `auto`, `pie`, `bar`, `both`, or `none`. The default `auto` generates a pie-chart map whenever usable coordinates are available. Samples sharing the same latitude/longitude are aggregated into one sampling location. Geographic maps follow `--plot-hap-level hap|cluster` and use the same haplotype palette controlled by `--hap-palette`.
-
-### Haplotype network
-
-With `--plot`, EasyHap generates a minimum-spanning network of unique haplotypes by default. Use `--no-network` to disable it.
-
-Node size reflects haplotype copy count, node sectors show biological-group composition, and edge labels report the number of differing variant states between connected haplotypes.
-
-Outputs:
-
-```text
-*.HaplotypeNetwork.<format>
-*.HaplotypeNetworkEdges.tsv
-```
-
-### Important: `--plot-min-count`
-
-`--plot-min-count` controls which classes are **displayed in plots**. It does not re-run or redefine the underlying haplotype reconstruction.
-
-The `n=` values displayed under group composition plots refer to the samples represented by the displayed classes after this plotting filter.
+| `--plot-format` | `pdf` | Comma-separated formats: `pdf`, `svg`, `png` |
+| `--plot-hap-level {hap,cluster}` | `hap` | Plot individual reconstructed states/haplotypes or clusters |
+| `--plot-min-count` | `1` | Minimum class count retained in displayed plots |
+| `--cell-text {auto,always,never}` | `auto` | Control allele/base labels in heatmap cells |
+| `--palette` | — | Compact `REF,ALT[,MISSING]` heatmap palette |
+| `--ref-color` | `#70AD47` | REF heatmap cell color |
+| `--alt-color` | `#4472C4` | ALT heatmap cell color |
+| `--missing-color` | `#D9D9D9` | Missing-GT (`N`) heatmap color |
+| `--absence-color` | `#FFFFFF` | Structural-absence (`ABS`) heatmap color |
+| `--hap-palette` | built-in | Comma-separated class colors shared by composition and trait plots |
+| `--ld-cmap` | `viridis` | Matplotlib colormap for LD heatmaps |
+| `--map-style {auto,pie,bar,both,none}` | `auto` | Geographic haplotype overlay style when coordinates are available |
+| `--no-network` | off | Disable minimum-spanning network output |
 
 ## Batch behavior
 
-When `--region-file regions.tsv` is used, EasyHap processes each interval independently. Regions with insufficient retained variants are skipped rather than stopping the entire batch.
+With `--region-file`, regions are processed independently. Low-information intervals are skipped without terminating the whole batch when the skip condition is variant/filter related.
 
-Processing status is written to:
+Processing status is recorded in:
 
 ```text
 EasyHap.log
 ```
 
-## Full example with custom palettes
+## Performance recording
 
-```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --traits traits.tsv --gff demo.gff3 --mode inbred --plot --plot-format pdf,svg,png --hap-palette "#4E79A7,#F28E2B,#E15759,#76B7B2,#59A14F" --ld-cmap coolwarm --outdir complete_results
+Every `analyze` run records run-level performance in:
+
+```text
+EasyHap.performance.tsv
 ```
 
-See [Output Files](Output-Files) for the generated files.
+Fields include:
+
+```text
+Timestamp
+OS
+Backend
+Status
+Samples
+Completed_regions
+Retained_variants
+Runtime_s
+Peak_RAM_GB
+```
+
+`Runtime_s` is wall-clock time measured inside the analysis call; GUI parameter-entry time is not included. `Peak_RAM_GB` records the maximum resident memory/working-set usage observed for the EasyHap process tree during the same analysis window.
+
+The CLI also prints runtime, peak RAM, and the performance-record path at the end of a run.
+
+## Full example
+
+```bash
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --traits traits.tsv \
+  --gff demo.gff3 \
+  --mode genotype \
+  --plot \
+  --plot-format pdf,svg,png \
+  --hap-palette "#4E79A7,#F28E2B,#E15759,#76B7B2,#59A14F" \
+  --ld-cmap coolwarm \
+  --outdir complete_results
+```
+
+See [Output Files](Output-Files) for generated files.

@@ -1,12 +1,18 @@
-When group information is available, EasyHap summarizes haplotype composition within each biological group.
+# Population Analysis
 
-Use:
+When group information is available, EasyHap summarizes reconstructed state/haplotype composition within each biological group.
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --plot --outdir population_results
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --mode genotype \
+  --plot \
+  --outdir population_results
 ```
 
-## Haplotype frequency
+## Haplotype/state frequency
 
 Output:
 
@@ -14,14 +20,12 @@ Output:
 *.HaplotypeFrequency.tsv
 ```
 
-For each group and haplotype, EasyHap reports:
+For each group and haplotype/state, EasyHap reports `Count` and within-group `Frequency`.
 
-- `Count`
-- `Frequency`
+Mode interpretation matters:
 
-Frequency is calculated within each group.
-
-In `hybrid` mode, population frequency is based on chromosome-copy haplotypes rather than one sample-level composite class.
+- in `genotype` mode, each sample contributes its one phase-independent reconstructed state;
+- in `copy` mode, frequency is based on chromosome-copy haplotypes, so a diploid sample can contribute two copies and a tetraploid sample can contribute four.
 
 ## Haplotype diversity
 
@@ -31,18 +35,13 @@ Output:
 *.HaplotypeDiversity.tsv
 ```
 
-EasyHap reports the number of haplotype copies, number of observed haplotypes, and unbiased haplotype diversity:
+EasyHap reports total haplotype copies/states, observed haplotype count, and unbiased haplotype diversity:
 
 $$
 H_d = \frac{n}{n-1}\left(1-\sum_i p_i^2\right)
 $$
 
-where:
-
-- $n$ is the total number of haplotype copies in the group,
-- $p_i$ is the frequency of haplotype $i$.
-
-If $n \le 1$, haplotype diversity is undefined.
+where $n$ is the total number of contributing haplotype copies/states and $p_i$ is the frequency of class $i$ within the group. If $n \le 1$, $H_d$ is undefined.
 
 ## Private haplotypes
 
@@ -52,66 +51,75 @@ Output:
 *.PrivateHaplotypes.tsv
 ```
 
-A haplotype is reported as private when it occurs in only one of the supplied biological groups.
-
-Private-haplotype detection is only meaningful when at least two groups are present. If all samples are assigned to `All`, the private-haplotype table is empty.
+A haplotype/state is reported as private when it occurs in only one of at least two supplied biological groups. If all samples belong to the automatically assigned group `All`, private-haplotype detection is not informative.
 
 ## Group composition plots
 
 With `--plot`, EasyHap can create:
 
 ```text
-*.GroupStackedBar.pdf
-*.GroupPieChart.pdf
+*.GroupStackedBar.<format>
+*.GroupPieChart.<format>
 ```
 
-The file extension follows `--plot-format`.
-
-Both plots use a shared haplotype color map. Customize it with:
+Both figures share the haplotype palette:
 
 ```bash
 --hap-palette "#4E79A7,#F28E2B,#E15759,#76B7B2,#59A14F"
 ```
 
-The `n=` displayed for each group corresponds to the samples represented by the haplotype classes that remain visible after `--plot-min-count` filtering.
-
-> **Figure placeholder:** Group stacked barplot.
-
-> **Figure placeholder:** Group haplotype pie chart.
+The displayed `n=` corresponds to samples represented by classes remaining after `--plot-min-count` filtering.
 
 ## Geographic haplotype distribution
 
-If `sample_group.tsv` contains latitude and longitude in columns 3 and 4, EasyHap can aggregate samples by sampling coordinate and display the local haplotype composition on a map.
+If `sample_group.tsv` contains latitude/longitude in columns 3 and 4, EasyHap aggregates samples sharing a coordinate and overlays local class composition on a geographic map.
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --plot --map-style both --outdir geographic_population_results
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --plot \
+  --map-style both \
+  --outdir geographic_population_results
 ```
 
-Possible outputs are:
+Possible outputs:
 
 ```text
-*.HaplotypeMapPie.pdf
-*.HaplotypeMapStackedBar.pdf
+*.HaplotypeMapPie.<format>
+*.HaplotypeMapStackedBar.<format>
 ```
 
-`--map-style auto` is the default and creates the pie map when usable coordinates exist. `--map-style pie`, `bar`, `both`, and `none` are also supported. The map follows `--plot-hap-level hap|cluster` and shares the haplotype palette with the other composition plots.
+`--map-style` accepts `auto`, `pie`, `bar`, `both`, and `none`. `auto` generates a pie map when usable coordinates exist.
 
-## Optional variant filtering between two groups
+## Optional two-group variant filtering
 
-EasyHap can filter variants using a two-sided Fisher exact test before haplotype reconstruction.
+Fisher filtering occurs before reconstruction:
 
 ```bash
-easyhap analyze --vcf demo_diploid_multiallelic.vcf --region-file regions.tsv --group sample_group.tsv --fisher-groups "<GroupA>,<GroupB>" --fisher-alpha 0.05 --fisher-adjust bh --outdir fisher_results
+easyhap analyze \
+  --vcf demo_diploid_multiallelic.vcf \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --fisher-groups "<GroupA>,<GroupB>" \
+  --fisher-alpha 0.05 \
+  --fisher-adjust bh \
+  --outdir fisher_results
 ```
 
-At each variant, a sample is classified as REF-only or ALT-present. All non-reference alleles are treated as ALT-present for this filtering step.
+At each variant, samples are classified as REF-only or ALT-present. All non-reference allele indices count as ALT-present for this specific filter. Because the filter changes the retained variants, it changes downstream reconstructed states/haplotypes.
 
-When `--fisher-adjust bh` is used, Benjamini-Hochberg adjusted values determine whether variants pass the specified alpha threshold.
+## PLINK population analysis
 
-Output when Fisher filtering is active:
+PLINK input can be combined with the same group file and population statistics in genotype mode:
 
-```text
-*.FisherFilter.tsv
+```bash
+easyhap analyze \
+  --bfile cohort \
+  --region-file regions.tsv \
+  --group sample_group.tsv \
+  --mode genotype \
+  --plot \
+  --outdir plink_population_results
 ```
-
-Fisher filtering changes the set of variants used to reconstruct haplotypes, so it should be used only when that is the intended analysis design.
