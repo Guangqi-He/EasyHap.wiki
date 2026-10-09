@@ -1,49 +1,39 @@
 # EasyHap Wiki
 
-Current documentation: **EasyHap 1.3.0**
+**Documentation for EasyHap 1.5.0 source and October 2026 development updates.** The current public GitHub repository/Wiki previously documented v1.3. Features introduced after that release require the matching updated source or standalone executable; documentation alone does not upgrade the software.
 
-EasyHap is a cross-platform toolkit for regional haplotype/genotype analysis and visualization using **VCF/VCF.GZ/BCF** or **PLINK 1 BED/BIM/FAM** genotype data. Version 1.3 separates phase-independent multilocus genotype analysis from copy-resolved haplotype reconstruction and adds explicit handling of structural genomic absence.
+EasyHap provides ploidy-aware regional haplotype/genotype reconstruction, population statistics, phenotype association, LD analysis, and publication-ready visualization. The latest workflows also enable exploratory comparison of **two or more regions** and an **all-sample haplotype heatmap**.
 
-## What's new in v1.3
+## What's new
 
-- **`genotype` mode is now the default** and accepts phased or unphased VCF/BCF. Genotypes such as `0/1` and `1/0` are treated as the same phase-independent state.
-- **`copy` mode** reconstructs one haplotype per chromosome copy and rejects unphased heterozygous GTs. Legacy aliases remain supported: `inbred = genotype`, `hybrid = copy`.
-- **PLINK 1 BED/BIM/FAM input** is supported through `--bfile` in phase-independent genotype mode, in both the CLI and GUI.
-- **Structural absence (`ABS`)** is distinguished from ordinary missing genotype (`N`). Spanning-deletion `*` and deletion-supported downstream absence can therefore be represented biologically rather than treated as missing data.
-- **Multiallelic indel/SV identity is preserved**, including ALT alleles with the same length but different sequences.
-- **Overlapping variants are explicitly reported** in `*.VariantOverlap.tsv`.
-- **Run-level performance is recorded** in `EasyHap.performance.tsv`, including wall-clock runtime and peak RAM.
-- The **Windows standalone executable** can be used without a separate Python installation and the GUI can select either VCF/BCF or PLINK input.
-- Reviewer-validation examples now cover unphased diploid data, phased copy-resolved data, polyploid genotypes, multiallelic/overlapping variants, structural deletions, PLINK input, and phasing preparation examples.
-
-Features introduced in earlier releases remain available, including geographic haplotype maps, minimum-spanning haplotype networks, gene-feature filtering, population diversity/private haplotypes, trait association, LD analysis, and publication-ready figures.
+- **Input:** VCF/VCF.GZ/BCF (`--vcf`), PLINK BED/BIM/FAM (`--bfile`), PLINK 2 PGEN/PVAR/PSAM (`--pfile`), and HapMap (`--hmp`).
+- **Targeted analysis:** `--variant-list`, per-site `--max-missing` and `--min-maf`, enhanced `--fisher-test`, and `--threads` for batch regions.
+- **Robust reader behavior:** indexed compressed VCF/BCF regional retrieval and a Windows distribution strategy with bundled `bcftools`/`plink2`. PLINK copy-resolution remains unsupported.
+- **`easyhap aggregate`:** multi-region genotype combinations, trait comparisons, FDR adjustment, descriptive candidate ranking, optional known-phase connections and two-region exploratory interactions.
+- **`easyhap heatmap`:** all-sample allele-state heatmap with sample-group annotation and optional within-group clustering.
+- **Simplified `analyze` output:** `.SampleGenotypeTokens.tsv` is the retained effective genotype-token table; `--plot-min-count` also limits classes entering `.TraitAssociationTests.tsv` and `.SuperiorHaplotypeCandidates.tsv` in the updated build.
+- **Visualization:** improved color consistency and compact gene-structure-to-haplotype connector spacing.
 
 ## Getting started
 
-- [Installation](Installation)
-- [Quick Start](Quick-Start)
-- [Input Files](Input-Files)
-- [GUI Guide](GUI-Guide)
+- [[Installation]] · [[Quick Start]] · [[Input Files]] · [[GUI Guide]]
 
-## Command reference
+## Commands
 
-- [Analyze Command](Analyze-Command)
-- [Prepare Command](Prepare-Command)
+- [[Analyze Command]] — regional genotype/haplotype analysis.
+- [[Aggregate Command]] — exploratory multi-region phenotype analysis.
+- [[Heatmap Command]] — all-sample allele-state heatmaps.
+- [[Prepare Command]] — legacy preparation helper.
 
-## Analysis concepts
+## Analysis and interpretation
 
-- [Genotype and Copy Modes](Inbred-and-Hybrid-Modes)
-- [Haplotype Analysis](Haplotype-Analysis)
-- [Population Analysis](Population-Analysis)
-- [Trait Association](Trait-Association)
-- [LD Analysis](LD-Analysis)
+- [[Genotype and Copy Modes]] · [[Haplotype Analysis]] · [[Population Analysis]]
+- [[Trait Association]] · [[LD Analysis]]
 
-## Results and visualization
+## Results and help
 
-- [Visualization](Visualization)
-- [Output Files](Output-Files)
-- [Example Workflows](Example-Workflows)
+- [[Visualization]] · [[Output Files]] · [[Example Workflows]] · [[FAQ and Troubleshooting]]
 
-## Help
+> The association and interaction tests described here are exploratory. EasyHap `aggregate` does not account for kinship, population structure, or environmental covariates. Candidate rankings and statistical nonadditivity are not causal claims.
 
-- [FAQ and Troubleshooting](FAQ-and-Troubleshooting)
+**Project:** [GitHub repository](https://github.com/Guangqi-He/EasyHap) · [Paper](https://doi.org/10.1016/j.cropd.2026.100167) · GPL-3.0-or-later.

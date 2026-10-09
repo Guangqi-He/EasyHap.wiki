@@ -1,291 +1,92 @@
 # Input Files
 
-EasyHap 1.3 accepts either **VCF/VCF.GZ/BCF** or **PLINK 1 BED/BIM/FAM** as the genotype source for `easyhap analyze`. Auxiliary region, group, trait, and annotation files are tab-delimited where applicable.
+`analyze` accepts **exactly one** genotype source: `--vcf`, `--bfile`, `--pfile`, or `--hmp`. One region source (`--region` or `--region-file`) is normally supplied; the updated CLI also permits `--variant-list` alone to define a variant-based selection.
 
-Exactly one genotype source and one region source are required:
+## Genotype sources
 
-```text
---vcf <file>   OR   --bfile <prefix>
---region <chr:start-end>   OR   --region-file <regions.tsv>
-```
+| Input | CLI option | Notes |
+|---|---|---|
+| VCF, BGZF VCF.GZ, BCF | `--vcf FILE` | FORMAT/GT; haploid to polyploid; phase sets from PS where available |
+| PLINK 1 BED/BIM/FAM | `--bfile PREFIX` | Biallelic, unphased diploid hard calls; genotype mode only |
+| PLINK 2 PGEN/PVAR/PSAM | `--pfile PREFIX` | Genotype-mode hard calls; compressed metadata supported; no inferred phase |
+| HapMap HMP/HMP.GZ | `--hmp FILE` | Diploid letter/IUPAC or explicit allele vectors; only use copy mode if phase is explicit and consistent |
 
-Sample names should be consistent among the genotype input, group file, and trait table.
+For PLINK inputs, pass the common prefix, such as `cohort`, rather than only a `.pgen` file. Corresponding `.pvar[.gz]` and `.psam[.gz]` (or supported equivalent metadata) must exist. A recent Windows executable may use bundled PLINK 2 to convert **requested regional subsets** into temporary VCF for reading; Linux may use direct reading or an installed PLINK according to the build.
 
-## VCF / VCF.GZ / BCF
+`genotype` mode canonicalizes unordered alleles while retaining copy count/dosage with the default `--hetero-policy slash`: `0/1` equals `1/0`, but `0/.` is different from `0/0`. `copy` mode rejects unphased informative heterozygous calls and incompatible phase blocks; it does not invent haplotype phase.
 
-Example files:
+### Preparing a phased VCF
 
-```text
-test.vcf
-demo_haploid_multiallelic.vcf
-demo_diploid_multiallelic.vcf
-demo_triploid_multiallelic.vcf
-```
-
-The file must contain a standard `#CHROM` header and genotype (`GT`) fields.
-
-### Phased versus unphased VCF
-
-EasyHap 1.3 does **not** require phasing for the default mode.
-
-- `--mode genotype` accepts phased or unphased VCF/BCF and treats allele order as phase-independent. `0/1` and `1/0` are canonicalized to the same state.
-- `--mode copy` reconstructs chromosome-copy haplotypes and therefore requires every heterozygous genotype used in the analysis to be phased. Unphased heterozygous GTs trigger an error.
-
-EasyHap does not perform phasing internally.
-
-### External phasing examples
-
-For diploid statistical phasing with Beagle:
+EasyHap itself does **not** phase the input. For diploid statistical phasing you may use Beagle, and for read-backed data WhatsHap (including `polyphase` for appropriate polyploids):
 
 ```bash
-java -Xmx32g -jar beagle.27Feb25.75f.jar \
-  gt=input.vcf.gz \
-  out=input_beagle_phased \
-  nthreads=16
+java -Xmx32g -jar beagle.27Feb25.75f.jar gt=input.vcf.gz out=phased nthreads=16
+whatshap phase --reference reference.fa -o phased.vcf.gz input.vcf.gz input.bam
+whatshap polyphase input.vcf.gz input.bam --ploidy 4 \
+  --reference reference.fa -o phased_polyploid.vcf.gz
 ```
 
-A genetic map can be supplied to Beagle when appropriate.
+For large phased diploid studies SHAPEIT5 is another option, where a suitable map is available. Choose a phasing method appropriate to the biological dataset; do not infer structural-variant phase solely from phased neighboring SNPs.
 
-For read-backed diploid phasing with WhatsHap:
+HapMap `B/D/H/V` ambiguity codes do not determine a unique diploid allele pair and are rejected rather than guessed in the 1.5 reader.
 
-```bash
-whatshap phase \
-  --reference reference.fa \
-  -o phased.vcf.gz \
-  input.vcf.gz input.bam
-```
+## Region input
 
-For polyploid read-backed phasing:
-
-```bash
-whatshap polyphase \
-  input.vcf.gz input.bam \
-  --ploidy 4 \
-  --reference reference.fa \
-  -o phased_polyploid.vcf.gz
-```
-
-For large diploid datasets, SHAPEIT5 can also be used, for example at chromosome scale:
-
-```bash
-phase_common \
-  --input input.bcf \
-  --region 1 \
-  --map chr1.gmap.gz \
-  --output chr1.phased.bcf \
-  --thread 16
-```
-
-Use phasing software/settings that are appropriate for the organism, ploidy, study design, and variant types in your dataset.
-
-### Supported ploidy
-
-Ploidy is inferred from the number of alleles in GT. EasyHap can therefore process haploid, diploid, triploid, tetraploid, and other higher-ploidy genotype vectors, subject to the selected mode and phasing requirements.
-
-### Supported variant types
-
-EasyHap supports mixed regional variant sets containing:
-
-- SNPs and short MNPs
-- insertions and deletions
-- multiallelic sites
-- sequence-resolved structural alleles
-- symbolic alleles such as `<INS>`, `<DEL>`, and `<PAV>`
-- spanning-deletion `*`
-
-Version 1.3 preserves the VCF allele identity of multiallelic indels/SVs instead of collapsing distinct ALT alleles solely because they have the same length.
-
-### Missing genotype versus structural absence
-
-EasyHap distinguishes two concepts:
+A single region is **1-based and inclusive**:
 
 ```text
-N    ordinary missing/no-call genotype
-ABS  genomic/structural absence supported by a deletion/PAV context
+Chr1:100000-120000
 ```
 
-Examples:
-
-- `./.` without structural evidence -> `N`
-- VCF spanning-deletion allele `*` -> `ABS`
-- markers downstream of a supported deletion can be masked as `ABS` when the sample/copy genotype supports the deletion and the deletion interval is known
-
-An unphased heterozygous deletion is not arbitrarily assigned to one chromosome copy.
-
-### VCF indexing and backends
-
-The CLI exposes:
+For batch analysis, use `--region-file regions.tsv`:
 
 ```text
---vcf-backend auto
---vcf-backend cyvcf2
---vcf-backend pysam
---vcf-backend plain
+Chr1	100000	120000
+Chr2	230000	245000
 ```
 
-For small unindexed text VCF/VCF.GZ files, `auto` can fall back to the sequential plain reader. For large datasets, indexed VCF/BCF access through `cyvcf2` or `pysam` is recommended.
+## Variant-list input
 
-BCF is binary and cannot use the plain-text reader.
-
----
-
-## PLINK 1 BED/BIM/FAM
-
-EasyHap 1.3 supports a PLINK 1 binary trio:
+`--variant-list`, `-l`, and `--var-list` are aliases. Supply a text/option value containing IDs or positional selectors:
 
 ```text
-cohort.bed
-cohort.bim
-cohort.fam
+rs001
+Chr1:100015
+Chr1_100200
+Chr2	230050
 ```
 
-Use the common prefix:
+A coordinate-qualified entry matches its chromosome and coordinate. A bare numeric position has no chromosome disambiguation, so it should generally be combined with a regional constraint. Separate command-line selections may also be provided in the supported comma/whitespace-separated form. The region and variant filters are applied together (intersection); selectors **within** the list use union matching.
 
-```bash
-easyhap analyze --bfile cohort --region 1:100000-200000 --mode genotype
-```
+The variant-list itself does **not** build a random-access index. With indexed BGZF VCF/BCF and `--region`, `bcftools`/`cyvcf2`/`pysam` can retrieve the region without scanning the whole VCF; EasyHap then applies the ID/position filter. Without an indexed region, performance depends on the selected backend and file format.
 
-You may also supply any member path:
+## Group file
 
-```bash
-easyhap analyze --bfile cohort.bed --region 1:100000-200000 --mode genotype
-```
-
-EasyHap removes `.bed`, `.bim`, or `.fam` and derives the common prefix.
-
-Requirements and behavior:
-
-- all three files must exist;
-- BED must use the current SNP-major PLINK binary layout;
-- PLINK input is biallelic and unphased, so only `genotype`/legacy `inbred` mode is supported;
-- EasyHap builds a chromosome/position index from BIM and seeks directly to the relevant BED records for regional analysis;
-- in batch analyses, the PLINK reader/index is built once and reused across regions;
-- FAM IID values are used as sample IDs; if duplicate IIDs require disambiguation, the reader can use `FID:IID`-style identifiers internally;
-- internally, BIM allele 2 is represented as REF-index 0 and allele 1 as ALT-index 1 to match PLINK's VCF-export convention. This should not be interpreted as proof that BIM allele 2 is the ancestral/reference-genome allele.
-
-`easyhap prepare` remains a VCF/BCF preprocessing command; PLINK is supported by `easyhap analyze`.
-
----
-
-## Region file: `regions.tsv`
-
-`regions.tsv` is TAB-delimited, normally without a header:
+TAB-delimited, usually without a header:
 
 ```text
-chromosome<TAB>start<TAB>end
+Sample01	Cultivar	34.3	113.4	Henan
+Sample02	Landrace	40.2	116.3	Beijing
 ```
 
-Example:
+Columns 1-2 are sample and group; optional columns 3-5 are latitude, longitude, and location. Sample IDs must match those in genotype input.
+
+## Trait file
+
+TAB-delimited with a header; first column is sample/accession identifier:
 
 ```text
-Chr01	100000	120000
-Chr05	250000	275000
+Sample	Height	Disease
+Sample01	81.2	2.1
+Sample02	74.0	3.8
 ```
 
-Coordinates are interpreted as inclusive genomic start/end positions. Blank lines and lines beginning with `#` are ignored.
+Use `--traits traits.tsv --trait-cols Height,Disease` to select traits. For `aggregate`, explicitly supplying `--traits` takes priority over trait columns embedded in analyze outputs.
 
-Use:
+## GFF3/GTF
 
-```bash
-easyhap analyze --vcf test.vcf --region-file regions.tsv --outdir results
-```
+Use `--gff annotation.gff3` to draw gene structures and enable `--gene-feature exon|intron|cds|utr`. Parent/transcript relationships are used to assign gene features; unannotated flanking sequence is not automatically called an intron.
 
-For a single interval:
+## Missing versus structural absence
 
-```bash
-easyhap analyze --vcf test.vcf --region Chr01:100000-120000 --outdir results
-```
-
-Use literal TAB characters rather than spaces in `regions.tsv`.
-
----
-
-## Group file: `sample_group.tsv`
-
-The historical two-column TAB-delimited format remains supported:
-
-```text
-sample<TAB>group
-```
-
-For geographic haplotype visualization, columns 3 and 4 may contain latitude and longitude, with an optional location label in column 5:
-
-```text
-sample<TAB>group<TAB>latitude<TAB>longitude<TAB>location
-```
-
-Example:
-
-```text
-#sample	group	latitude	longitude	location
-C001	Cultivar	35.6762	139.6503	Tokyo_Japan
-C011	Cultivar	40.1106	-88.2073	Urbana_USA
-```
-
-Requirements:
-
-- sample IDs must match genotype-source sample IDs;
-- latitude and longitude must be supplied together;
-- latitude must be between `-90` and `90`;
-- longitude must be between `-180` and `180`;
-- lines beginning with `#` are ignored;
-- if the group file is omitted, all samples are assigned to group `All`.
-
----
-
-## Trait file: `traits.tsv`
-
-The trait table is TAB-delimited and **has a header**. The first column contains sample/accession IDs; remaining columns are quantitative traits.
-
-Example:
-
-```text
-Accession	Plant_height	Seed_weight
-C001	82.1	16.4
-C002	91.7	18.2
-```
-
-Use all numeric traits:
-
-```bash
---traits traits.tsv
-```
-
-or choose specific columns:
-
-```bash
---traits traits.tsv --trait-cols Plant_height,Seed_weight
-```
-
-Non-numeric values are treated as missing for that trait.
-
----
-
-## GFF3/GTF annotation
-
-Use:
-
-```bash
---gff annotation.gff3
-```
-
-Gene/transcript/exon/CDS/UTR features are used for strand-aware gene structure visualization. A GFF3/GTF is also required when `--gene-feature` is set to `exon`, `intron`, `cds`, or `utr`.
-
-Chromosome/sequence IDs in the annotation must match the genotype input and region definition.
-
----
-
-## Reviewer-validation example datasets
-
-The v1.3 repository includes synthetic validation examples covering, among other cases:
-
-- unphased diploid genotype analysis;
-- high- and low-heterozygosity diploids;
-- phased heterozygous copy-resolved analysis;
-- large deletions and downstream absence;
-- autotetraploid genotypes;
-- subgenome-separated allotetraploid examples;
-- multiallelic and overlapping records;
-- PLINK BED/BIM/FAM input.
-
-These datasets are useful for verifying installation and learning which mode is appropriate before applying EasyHap to large population datasets.
+`N` means unknown genotype state; `ABS` means sample-supported genomic absence. A deletion-containing interval is not by itself sufficient to mark every sample as absent. See [[Haplotype Analysis]].

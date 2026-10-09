@@ -1,102 +1,23 @@
 # LD Analysis
 
-EasyHap calculates pairwise linkage disequilibrium as dosage-based $r^2$ for retained variants in each region.
-
-LD is enabled by default and can be disabled with:
-
-```text
---no-ld
-```
-
-## Example
+EasyHap computes pairwise linkage disequilibrium among selected regional markers using dosage-based `r²`. LD and its plots can be disabled with `--no-ld`.
 
 ```bash
-easyhap analyze \
-  --vcf demo_diploid_multiallelic.vcf \
-  --region-file regions.tsv \
-  --gff demo.gff3 \
-  --plot \
-  --outdir ld_results
+easyhap analyze --vcf cohort.vcf.gz \
+  --region Chr4:4070000-4090000 --gff annotation.gff3 \
+  --plot --ld-cmap viridis --outdir LD_results
 ```
 
-## ALT dosage
+## Outputs
 
-For each variant/sample, EasyHap calculates ALT dosage as the fraction of called chromosome copies carrying any non-reference allele:
-
-$$
-d = \frac{\text{number of called ALT copies}}{\text{number of called copies}}
-$$
-
-Examples:
-
-- haploid REF: `0`
-- haploid ALT: `1`
-- diploid `0/1`: `0.5`
-- diploid `1/1`: `1`
-- triploid `0/1/1`: `2/3`
-
-At multiallelic sites, allele indices greater than zero are collapsed into the ALT category **for LD dosage only**. Haplotype/genotype reconstruction itself retains allele-specific identity.
-
-## Pairwise $r^2$
-
-For variants $i$ and $j$:
-
-$$
-r^2 = \mathrm{cor}(d_i,d_j)^2
-$$
-
-A finite pairwise value requires jointly called samples and non-zero dosage variance at both variants. Values are constrained to 0–1.
-
-## Structural absence note
-
-`ABS` is a structural/genomic state used in reconstruction. LD remains an ALT-dosage calculation based on the underlying variant genotypes; downstream deletion masking is not intended to create dozens of independent LD events from one structural deletion.
-
-## LD matrix output
-
-```text
-*.LD_r2_matrix.tsv
-```
-
-Rows and columns are labeled by chromosome/position. EasyHap does not create a separate `LD_r2_pairs.tsv` output.
-
-## LD heatmap
-
-With `--plot`:
-
-```text
-*.LD_r2_Heatmap.<format>
-```
-
-When GFF3/GTF annotation is supplied, the figure can include:
-
-- a strand-aware gene structure track;
-- variant positions/connectors;
-- an inverted-triangle $r^2$ matrix;
-- an $r^2$ colorbar.
-
-Negative-strand gene structures are displayed in strand-aware 5′→3′ orientation.
-
-## LD colormap
-
-Use a Matplotlib colormap:
-
-```bash
---ld-cmap magma
-```
-
-Common examples:
-
-```text
-viridis
-magma
-plasma
-inferno
-coolwarm
-RdYlBu_r
-```
-
-Default: `viridis`.
+- `*.LD_r2_matrix.tsv`, `*.LD_pairs.tsv`: pairwise any-ALT dosage r².
+- `*.LD_allele_r2_matrix.tsv`, `*.LD_allele_pairs.tsv`: individual ALT dosage correlations where supported.
+- `*.GeneLD.pdf` or other corresponding LD plot suffix: inverted-triangle LD heatmap aligned with a gene structure panel when relevant annotation is available.
 
 ## Interpretation
 
-LD is statistical association between variant dosages. High $r^2$ does not establish that either variant is causal.
+Unknown states, partially missing calls and deletion-masked markers are excluded from the respective pairwise LD calculation where necessary. Monomorphic sites or sites with insufficient observations can produce undefined LD rather than a fabricated zero. Multiallelic sites are richer than the any-ALT summary, so inspect per-ALT LD outputs if alternate alleles are biologically different.
+
+Because LD calculations use the **retained** marker set, `--variant-list`, gene-feature filtering, `--max-missing`, `--min-maf`, or Fisher filtering can change an LD block's appearance. For selfing organisms, long-range LD may arise from history, selfing and population structure; it does not automatically imply direct functional interaction.
+
+See [[Analyze Command]], [[Input Files]] and [[Visualization]].
